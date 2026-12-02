@@ -1,30 +1,78 @@
 # Interview Loop
 
-A single-page practice app for data science and machine learning interviews.
+A practice app for data science and machine learning interviews. It comes in two versions built on the same question bank:
 
-**Live version (claude.ai):** https://claude.ai/artifact/QkQUbazfehk4L8ym4P4YnQ
+- **Python / Streamlit app** (`app.py`), which runs on your machine and calls the Claude API with your own key.
+- **Single-page HTML version** (`interview-loop.html`), live on claude.ai: https://claude.ai/artifact/QkQUbazfehk4L8ym4P4YnQ
 
 ## Features
 
-- **Practice cards.** 90 questions across 8 topics: Stats & Probability, ML Theory, Deep Learning & LLMs, SQL, Python & Coding, Product & Experiments, ML System Design, and Behavioral. Each card has key points, and SQL/Python cards have reference code.
+- **Practice cards.** 91 questions across 8 topics: Stats & Probability, ML Theory, Deep Learning & LLMs, SQL, Python & Coding, Product & Experiments, ML System Design, and Behavioral. Each card has key points, and SQL/Python cards have reference code.
 - **Spaced repetition.** Grade each card Again / Hard / Good / Easy. Cards you miss come back sooner, using a Leitner box schedule (10 min → 1, 3, 7, 14, 30, 60 days).
 - **Claude feedback.** Get a 1-5 score on your written answer, plus what you covered, what you missed, a stronger answer, and a likely follow-up question.
 - **AI mock interviewer.** Choose a role, round type, level, and number of questions, and optionally paste a job description. Claude asks one question at a time with follow-ups, then writes a scorecard with a hire signal, area scores, per-question notes, and topics to study next.
 - **Progress.** See mastery by topic, your practice streak, and your mock interview history.
 - **Question bank.** Search and browse every question and answer.
 
-## Running it
+## Running the Python app
 
-Open `interview-loop.html` in a browser. It is one self-contained file, with nothing to build.
+Requires Python 3.10+.
 
-Claude feedback, the mock interviewer, dictation, and saving progress to your account only work inside claude.ai (the live link above), because they use the claude.ai artifact runtime (`window.claude`). Opened on its own, the page still runs card practice and the question bank, and saves progress in that browser's localStorage.
+```powershell
+python -m venv .venv
+.venv\Scripts\activate
+pip install -r requirements.txt
+streamlit run app.py
+```
+
+It opens at http://localhost:8501.
+
+**API key.** Card practice works without a key. Claude feedback and mock interviews need an Anthropic API key from [console.anthropic.com](https://console.anthropic.com). API usage is billed per token, separately from a Claude.ai subscription. You can provide the key in any of these ways:
+
+- paste it into the sidebar (kept only for that browser session),
+- set the `ANTHROPIC_API_KEY` environment variable, or
+- create `.streamlit/secrets.toml` containing `ANTHROPIC_API_KEY = "sk-ant-..."` (already in `.gitignore`).
+
+**Settings (environment variables)**
+
+| Variable | Default | Purpose |
+|---|---|---|
+| `INTERVIEW_LOOP_MODEL` | `claude-opus-5-5` | Claude model used for grading and interviews |
+| `INTERVIEW_LOOP_DATA` | `progress.json` next to `app.py` | Where progress is saved |
+
+Requests turn on the API's server-side refusal fallback (`fallbacks: "default"`), so if the main model declines a request, the API retries it on a fallback model.
+
+**Tests**
+
+```powershell
+pip install pytest
+pytest -q
+```
+
+`tests/test_core.py` covers the review schedule, saving, and the question bank. `tests/test_app.py` runs the Streamlit app headlessly with `AppTest`. No API calls are made.
+
+## Project layout
+
+| File | What it is |
+|---|---|
+| `app.py` | Streamlit UI: practice, mock interview, progress, question bank |
+| `core.py` | Logic with no Streamlit dependency: question loading, Leitner schedule, progress storage, Claude prompts and calls (Pydantic structured outputs, streaming) |
+| `questions.json` | The question bank |
+| `interview-loop.html` | The standalone single-page version |
+| `tests/` | pytest suite |
 
 ## Editing questions
 
-Questions are in the `RAW` array near the top of the `<script>` in `interview-loop.html`. Each entry looks like this:
+Add questions to `questions.json`:
 
-```js
-{t: "stats", d: 2, q: "Question text", a: ["key point", "key point"], code: "optional snippet"}
+```json
+{"id": "stats-16", "topic": "stats", "difficulty": 2, "question": "…", "key_points": ["…", "…"], "code": "optional snippet"}
 ```
 
-`t` is a topic key (`stats`, `ml`, `dl`, `sql`, `py`, `product`, `sysd`, `behav`) and `d` is difficulty, 1-3. Card IDs come from each card's position within its topic, so add new questions at the end of their topic group. Inserting one in the middle shifts the saved progress of the cards after it.
+`topic` is one of `stats`, `ml`, `dl`, `sql`, `py`, `product`, `sysd`, `behav`, and `difficulty` is 1-3. Give every question a unique `id`, because saved progress is keyed by it.
+
+The HTML version keeps its own copy of the questions in the `RAW` array inside `interview-loop.html`, where IDs come from each card's position within its topic. Add new questions there at the end of their topic group.
+
+## Hosting
+
+To host the Python app, deploy it to [Streamlit Community Cloud](https://streamlit.io/cloud) and add `ANTHROPIC_API_KEY` under the app's Secrets. Progress is a local JSON file, which isn't kept across redeploys there and is shared by everyone using the app. For a multi-user hosted version, move storage to a database.

@@ -1,0 +1,57 @@
+"""Smoke tests that run app.py headlessly with Streamlit's AppTest (no API calls)."""
+
+import json
+import os
+import sys
+import tempfile
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+DATA = Path(tempfile.mkdtemp()) / "progress.json"
+os.environ["INTERVIEW_LOOP_DATA"] = str(DATA)  # must be set before core is imported
+os.environ.pop("ANTHROPIC_API_KEY", None)
+sys.path.insert(0, str(ROOT))
+
+from streamlit.testing.v1 import AppTest  # noqa: E402
+
+APP = str(ROOT / "app.py")
+
+
+def run(page: str | None = None) -> AppTest:
+    at = AppTest.from_file(APP, default_timeout=30).run()
+    if page:
+        at.sidebar.radio[0].set_value(page).run()
+    assert not at.exception, at.exception
+    return at
+
+
+def test_practice_reveal_and_grade_saves_progress():
+    at = run()
+    assert at.header[0].value == "Practice cards"
+    reveal = next(b for b in at.button if b.label == "Show key points")
+    reveal.click().run()
+    assert not at.exception
+    good = at.button(key="g2")
+    good.click().run()
+    assert not at.exception
+    saved = json.loads(DATA.read_text())
+    assert len(saved["cards"]) == 1
+    (card,) = saved["cards"].values()
+    assert card["box"] == 1 and card["last"] == 2
+
+
+def test_interview_without_key_shows_warning():
+    at = run("Mock interview")
+    assert any("API key" in w.value for w in at.warning)
+
+
+def test_bank_search_filters():
+    at = run("Question bank")
+    at.text_input[1].input("LoRA").run()  # [0] is the API key field in the sidebar
+    assert not at.exception
+    assert any("1 of" in c.value or "2 of" in c.value for c in at.caption)
+
+
+def test_progress_page_renders():
+    at = run("Progress")
+    assert at.header[0].value == "Progress"
