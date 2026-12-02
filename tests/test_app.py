@@ -55,3 +55,20 @@ def test_bank_search_filters():
 def test_progress_page_renders():
     at = run("Progress")
     assert at.header[0].value == "Progress"
+
+
+def test_session_mode_does_not_write_file(monkeypatch):
+    monkeypatch.setenv("INTERVIEW_LOOP_PROGRESS", "session")
+    before = DATA.read_text() if DATA.exists() else None
+    at = run()
+    assert any("until you close this tab" in c.value for c in at.sidebar.caption)
+    next(b for b in at.button if b.label == "Show key points").click().run()
+    at.button(key="g3").click().run()
+    assert not at.exception
+    after = DATA.read_text() if DATA.exists() else None
+    assert before == after
+
+
+def test_progress_page_has_backup_download():
+    at = run("Progress")
+    assert any(e.proto.label == "Download my progress (.json)" for e in at.get("download_button"))

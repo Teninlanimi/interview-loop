@@ -73,3 +73,14 @@ def test_streak():
 def test_interviewer_brief_mentions_setup():
     brief = core.interviewer_brief("Data Analyst", "coding", "Senior", 3, "fintech", BANK, rng=random.Random(1))
     assert "Data Analyst" in brief and "Question 2 of 3" in brief and "fintech" in brief
+
+
+def test_from_dict_rejects_other_json():
+    import pytest
+    with pytest.raises(ValueError):
+        core.Progress.from_dict(["not", "progress"])
+    with pytest.raises(ValueError):
+        core.Progress.from_dict({"cards": "nope"})
+    p = core.Progress(level="Staff")
+    p.grade("sql-1", 2)
+    assert core.Progress.from_dict(__import__("json").loads(p.to_json())).cards == p.cards
