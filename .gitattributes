@@ -1,0 +1,2 @@
+# Keep the standalone HTML version out of GitHub language stats so the repo shows as Python
+interview-loop.html linguist-detectable=false
