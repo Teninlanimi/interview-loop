@@ -1,0 +1,802 @@
+<title>Interview Loop</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: engineering-notebook grid ground, one sticky tab bar, a centered working column per view (card / chat / stats / library). */
+:root{
+  --bg:#f3f5f8; --grid:rgba(47,75,216,.055); --surface:#ffffff; --surface-2:#f7f8fb;
+  --ink:#141a26; --muted:#5b6475; --line:#dde1e8;
+  --accent:#2f4bd8; --accent-ink:#ffffff; --accent-soft:#e6eafc;
+  --mark:#fff0a3; --mark-ink:#3d3200;
+  --good:#1d7f53; --warn:#a86a12; --bad:#bf3b33;
+  --font-display:"Space Grotesk", "Segoe UI", system-ui, sans-serif;
+  --font-body:"Inter", "Segoe UI", system-ui, -apple-system, sans-serif;
+  --font-mono:"JetBrains Mono", ui-monospace, Consolas, monospace;
+  --radius:10px;
+}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){
+  --bg:#0e1219; --grid:rgba(129,153,255,.05); --surface:#161b26; --surface-2:#1b2130;
+  --ink:#e7eaf1; --muted:#98a1b3; --line:#2a3142;
+  --accent:#8199ff; --accent-ink:#0e1219; --accent-soft:#1f2748;
+  --mark:#4a3f0c; --mark-ink:#fff3bf;
+  --good:#4cc38a; --warn:#e0a84a; --bad:#f07167; color-scheme:dark } }
+:root[data-theme="dark"]{
+  --bg:#0e1219; --grid:rgba(129,153,255,.05); --surface:#161b26; --surface-2:#1b2130;
+  --ink:#e7eaf1; --muted:#98a1b3; --line:#2a3142;
+  --accent:#8199ff; --accent-ink:#0e1219; --accent-soft:#1f2748;
+  --mark:#4a3f0c; --mark-ink:#fff3bf;
+  --good:#4cc38a; --warn:#e0a84a; --bad:#f07167; color-scheme:dark }
+
+*{box-sizing:border-box}
+body{background-color:var(--bg);color:var(--ink);font-family:var(--font-body);font-size:15px;line-height:1.55;
+  background-image:linear-gradient(var(--grid) 1px,transparent 1px),linear-gradient(90deg,var(--grid) 1px,transparent 1px);
+  background-size:24px 24px;min-height:100vh}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);z-index:10;background:var(--surface)}
+.wrap{max-width:1000px;margin:0 auto;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,h2,h3{font-family:var(--font-display);text-wrap:balance;margin:0;letter-spacing:-.01em}
+button,input,select,textarea{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.muted{color:var(--muted)}
+.mono{font-family:var(--font-mono)}
+
+/* top bar */
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:5;background:var(--surface);border-bottom:1px solid var(--line)}
+.top-in{display:flex;align-items:center;gap:20px;flex-wrap:wrap;padding-block:10px}
+.brand{font-family:var(--font-display);font-weight:700;font-size:1.15rem;display:flex;align-items:baseline;gap:8px}
+.brand small{font-family:var(--font-mono);font-weight:500;font-size:.7rem;color:var(--accent);letter-spacing:.08em}
+nav{display:flex;gap:2px;flex-wrap:wrap}
+nav a{padding:6px 12px;border-radius:7px;color:var(--muted);text-decoration:none;font-weight:500}
+nav a:hover{color:var(--ink);background:var(--surface-2)}
+nav a[aria-current="page"]{color:var(--accent);background:var(--accent-soft)}
+.save{margin-left:auto;font-size:.75rem;color:var(--muted);display:flex;align-items:center;gap:6px}
+.save::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--muted)}
+.save.cloud::before{background:var(--good)}
+.save.err::before{background:var(--bad)}
+
+main{padding-block:24px 64px}
+section > .head{display:flex;justify-content:space-between;align-items:end;gap:12px;flex-wrap:wrap;margin-bottom:16px}
+section > .head h1{font-size:1.6rem}
+section > .head p{margin:4px 0 0;color:var(--muted);max-width:60ch}
+
+/* controls */
+.btn{border:1px solid var(--line);background:var(--surface);padding:8px 14px;border-radius:8px;cursor:pointer;font-weight:500;display:inline-flex;align-items:center;gap:6px;line-height:1.2}
+.btn:hover{border-color:var(--accent)}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-ink)}
+.btn.primary:hover{filter:brightness(1.07)}
+.btn.small{padding:5px 10px;font-size:.85rem}
+.btn.mic{padding:7px 9px}
+.btn.mic.on{background:var(--bad);border-color:var(--bad);color:#fff}
+.btn svg{width:16px;height:16px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+.chips{display:flex;gap:6px;flex-wrap:wrap}
+.chip{border:1px solid var(--line);background:var(--surface);border-radius:999px;padding:4px 11px;font-size:.82rem;cursor:pointer;color:var(--muted)}
+.chip[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--accent)}
+label{font-weight:500;font-size:.88rem;display:block;margin-bottom:6px}
+textarea,input[type=text],input[type=search],select{width:100%;border:1px solid var(--line);background:var(--surface-2);border-radius:8px;padding:9px 11px}
+textarea{resize:vertical;min-height:90px;line-height:1.5}
+.partial{font-size:.8rem;color:var(--muted);font-style:italic;min-height:1em}
+
+/* practice */
+.p-bar{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap;align-items:center;margin-bottom:14px}
+.queue{font-family:var(--font-mono);font-size:.8rem;color:var(--muted);font-variant-numeric:tabular-nums}
+.queue b{color:var(--ink);font-weight:500}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:24px;box-shadow:0 1px 0 var(--line),0 12px 30px -18px rgba(20,26,38,.25);display:grid;gap:18px}
+.meta{display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:.78rem}
+.tag{font-family:var(--font-mono);text-transform:uppercase;letter-spacing:.06em;color:var(--accent);font-weight:500}
+.diff{display:inline-flex;gap:3px;align-items:center;color:var(--muted)}
+.diff i{width:7px;height:7px;border-radius:2px;background:var(--line);display:inline-block}
+.diff i.f{background:var(--accent)}
+.boxlbl{margin-left:auto;font-family:var(--font-mono);color:var(--muted)}
+.qtext{font-family:var(--font-display);font-size:1.45rem;font-weight:500;line-height:1.3}
+.panel{border-top:1px dashed var(--line);padding-top:16px;display:grid;gap:12px}
+.panel h3{font-size:.8rem;font-family:var(--font-mono);text-transform:uppercase;letter-spacing:.08em;color:var(--muted);font-weight:500}
+.kp{margin:0;padding-left:0;list-style:none;display:grid;gap:8px}
+.kp li{padding-left:18px;position:relative;max-width:75ch}
+.kp li::before{content:"";position:absolute;left:2px;top:.62em;width:7px;height:7px;border-radius:50%;background:var(--accent)}
+pre.code{margin:0;background:var(--surface-2);border:1px solid var(--line);border-radius:8px;padding:12px 14px;overflow-x:auto;font-family:var(--font-mono);font-size:.82rem;line-height:1.55}
+.grades{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.grade{border:1px solid var(--line);background:var(--surface);border-radius:9px;padding:9px 6px;cursor:pointer;text-align:center;display:grid;gap:2px}
+.grade b{font-weight:600}
+.grade span{font-family:var(--font-mono);font-size:.72rem;color:var(--muted)}
+.grade kbd{font-family:var(--font-mono);font-size:.68rem;color:var(--muted)}
+.grade.g0:hover{border-color:var(--bad)} .grade.g1:hover{border-color:var(--warn)} .grade.g2:hover{border-color:var(--accent)} .grade.g3:hover{border-color:var(--good)}
+.fb{background:var(--surface-2);border:1px solid var(--line);border-radius:10px;padding:14px 16px;display:grid;gap:10px}
+.score{display:flex;align-items:center;gap:10px}
+.score .num{font-family:var(--font-display);font-size:1.6rem;font-weight:700;font-variant-numeric:tabular-nums}
+.pips{display:flex;gap:3px}.pips i{width:16px;height:6px;border-radius:3px;background:var(--line)}
+.pips i.f{background:var(--accent)}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+.cols > div{min-width:0}
+.cols h4{margin:0 0 6px;font-size:.82rem}
+.cols ul{margin:0;padding-left:18px;display:grid;gap:4px;font-size:.9rem}
+.ok h4{color:var(--good)} .miss h4{color:var(--bad)}
+mark{background:var(--mark);color:var(--mark-ink);padding:0 3px;border-radius:3px}
+.empty{text-align:center;padding:40px 16px;display:grid;gap:10px;justify-items:center}
+.hint{font-size:.78rem;color:var(--muted)}
+.err{color:var(--bad);font-size:.88rem}
+
+/* interview */
+.iv-grid{display:grid;grid-template-columns:300px 1fr;gap:18px;align-items:start}
+.iv-grid > *{min-width:0}
+.setup{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px;display:grid;gap:14px}
+.setup h2{font-size:1.05rem}
+.chat{background:var(--surface);border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;min-height:520px}
+.log{flex:1;padding:18px;display:flex;flex-direction:column;gap:14px;overflow-y:auto;max-height:62vh}
+.msg{max-width:85%;padding:11px 14px;border-radius:12px;white-space:pre-wrap;overflow-wrap:anywhere}
+.msg.ai{background:var(--surface-2);border:1px solid var(--line);align-self:flex-start;border-top-left-radius:3px}
+.msg.me{background:var(--accent-soft);align-self:flex-end;border-top-right-radius:3px}
+.msg .who{display:block;font-family:var(--font-mono);font-size:.68rem;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.msg pre{white-space:pre;overflow-x:auto;background:var(--surface);border:1px solid var(--line);border-radius:6px;padding:8px 10px;font-family:var(--font-mono);font-size:.82rem;margin:6px 0}
+.msg code{font-family:var(--font-mono);font-size:.86em}
+.composer{border-top:1px solid var(--line);padding:12px;display:grid;gap:8px}
+.composer textarea{min-height:80px}
+.chat-empty{margin:auto;text-align:center;color:var(--muted);max-width:42ch;padding:30px 10px;display:grid;gap:8px}
+.chat-empty h3{color:var(--ink);font-size:1.1rem}
+.scorecard{margin-top:18px;background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:20px;display:grid;gap:16px}
+.sc-top{display:flex;gap:18px;align-items:center;flex-wrap:wrap}
+.big{font-family:var(--font-display);font-size:2.6rem;font-weight:700;line-height:1;font-variant-numeric:tabular-nums}
+.big small{font-size:1rem;color:var(--muted);font-weight:500}
+.signal{font-family:var(--font-mono);font-size:.78rem;padding:4px 10px;border-radius:999px;border:1px solid currentColor}
+.sig-pos{color:var(--good)} .sig-mid{color:var(--warn)} .sig-neg{color:var(--bad)}
+.dims{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px}
+.dim{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:grid;gap:4px;background:var(--surface-2)}
+.dim .r{display:flex;justify-content:space-between;align-items:center;font-weight:600;font-size:.88rem}
+.dim p{margin:0;font-size:.84rem;color:var(--muted)}
+.pq{display:grid;gap:8px}
+.pq div{display:grid;grid-template-columns:2.4rem 1fr;gap:10px;font-size:.88rem}
+.pq b{font-family:var(--font-mono);font-variant-numeric:tabular-nums}
+
+/* progress */
+.tiles{display:grid;grid-template-columns:repeat(5,1fr);gap:10px;margin-bottom:22px}
+.tile{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:14px}
+.tile .v{font-family:var(--font-display);font-size:1.7rem;font-weight:700;font-variant-numeric:tabular-nums;line-height:1.1}
+.tile .l{font-size:.78rem;color:var(--muted)}
+.block{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:18px}
+.block h2{font-size:1.05rem;margin-bottom:12px}
+.mrow{display:grid;grid-template-columns:170px 1fr 70px;gap:12px;align-items:center;padding:6px 0;font-size:.88rem}
+.mbar{height:10px;border-radius:5px;background:var(--line);display:flex;overflow:hidden}
+.mbar .m{background:var(--accent)} .mbar .s{background:color-mix(in srgb,var(--accent) 35%,var(--line))}
+.mrow .n{font-family:var(--font-mono);font-size:.78rem;color:var(--muted);text-align:right;font-variant-numeric:tabular-nums}
+.legend{display:flex;gap:16px;font-size:.78rem;color:var(--muted);margin-top:8px;flex-wrap:wrap}
+.legend span::before{content:"";display:inline-block;width:10px;height:10px;border-radius:3px;margin-right:5px;vertical-align:-1px;background:var(--line)}
+.legend .lm::before{background:var(--accent)} .legend .ls::before{background:color-mix(in srgb,var(--accent) 35%,var(--line))}
+.hist{display:grid;gap:8px}
+.hrow{display:grid;grid-template-columns:110px 1fr auto;gap:12px;align-items:center;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-size:.88rem;background:var(--surface-2)}
+.hrow .d{font-family:var(--font-mono);font-size:.75rem;color:var(--muted)}
+.hrow .t{min-width:0}
+.hrow .t div{color:var(--muted);font-size:.8rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.hrow .s{font-family:var(--font-display);font-weight:700;font-variant-numeric:tabular-nums}
+.confirm{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:.88rem}
+
+/* library */
+.lib-bar{display:grid;grid-template-columns:1fr 220px;gap:10px;margin-bottom:14px}
+.lib{display:grid;gap:8px}
+details.item{background:var(--surface);border:1px solid var(--line);border-radius:10px}
+details.item summary{cursor:pointer;padding:12px 14px;display:grid;grid-template-columns:150px 1fr auto;gap:12px;align-items:baseline;list-style:none}
+details.item summary::-webkit-details-marker{display:none}
+details.item summary .qq{font-weight:500}
+details.item summary .st{font-family:var(--font-mono);font-size:.72rem;color:var(--muted);white-space:nowrap}
+details.item[open] summary{border-bottom:1px dashed var(--line)}
+details.item .body{padding:14px;display:grid;gap:12px}
+.count{font-size:.8rem;color:var(--muted);margin-bottom:8px}
+
+@media (max-width:820px){
+  .iv-grid{grid-template-columns:1fr}
+  .tiles{grid-template-columns:repeat(2,1fr)}
+  .tiles .tile:last-child{grid-column:1/-1}
+}
+@media (max-width:560px){
+  .card{padding:18px}
+  .qtext{font-size:1.2rem}
+  .grades{grid-template-columns:repeat(2,1fr)}
+  .cols{grid-template-columns:1fr}
+  .mrow{grid-template-columns:1fr 60px}
+  .mrow .mbar{grid-column:1/-1;grid-row:2}
+  .lib-bar{grid-template-columns:1fr}
+  details.item summary{grid-template-columns:1fr auto}
+  details.item summary .tag{grid-column:1/-1}
+  .hrow{grid-template-columns:1fr auto}
+  .hrow .d{grid-column:1/-1}
+  .msg{max-width:95%}
+  .save{margin-left:0;width:100%}
+}
+@media (prefers-reduced-motion:no-preference){
+  .card,.scorecard,.fb{animation:rise .25s ease-out}
+  @keyframes rise{from{transform:translateY(4px)}to{transform:none}}
+}
+</style>
+
+<header class="top">
+  <div class="wrap top-in">
+    <div class="brand">Interview Loop <small>DS · ML</small></div>
+    <nav aria-label="Sections">
+      <a href="#practice" data-v="practice">Practice</a>
+      <a href="#interview" data-v="interview">Mock interview</a>
+      <a href="#progress" data-v="progress">Progress</a>
+      <a href="#library" data-v="library">Question bank</a>
+    </nav>
+    <div class="save" id="saveChip">Saved in this browser</div>
+  </div>
+</header>
+
+<main class="wrap">
+
+<!-- PRACTICE -->
+<section id="v-practice">
+  <div class="head">
+    <div>
+      <h1>Practice cards</h1>
+      <p>Answer out loud or in writing, check yourself against the key points, then grade how it went. Cards you miss come back sooner.</p>
+    </div>
+  </div>
+  <div class="p-bar">
+    <div class="chips" id="topicChips" role="group" aria-label="Topics to practice"></div>
+    <div class="queue" id="queueInfo"></div>
+  </div>
+  <div id="cardHost"></div>
+</section>
+
+<!-- INTERVIEW -->
+<section id="v-interview" hidden>
+  <div class="head">
+    <div>
+      <h1>Mock interview</h1>
+      <p>Claude plays the interviewer: one question at a time, with follow-ups when your answer is thin. End the round to get a scorecard.</p>
+    </div>
+  </div>
+  <div class="iv-grid">
+    <form class="setup" id="ivSetup">
+      <h2>Round setup</h2>
+      <div><label for="ivRole">Role</label>
+        <select id="ivRole">
+          <option>Data Scientist (product / analytics)</option>
+          <option>Data Scientist (ML / modeling)</option>
+          <option>Machine Learning Engineer</option>
+          <option>AI / LLM Engineer</option>
+          <option>Data Analyst</option>
+        </select></div>
+      <div><label for="ivRound">Round</label>
+        <select id="ivRound">
+          <option value="mixed">Mixed technical screen</option>
+          <option value="stats">Stats &amp; probability</option>
+          <option value="ml">ML theory deep dive</option>
+          <option value="dl">Deep learning &amp; LLMs</option>
+          <option value="coding">SQL &amp; Python live coding</option>
+          <option value="product">Product sense &amp; A/B testing</option>
+          <option value="sysd">ML system design</option>
+          <option value="behav">Behavioral</option>
+        </select></div>
+      <div class="row" style="gap:10px">
+        <div style="flex:1;min-width:120px"><label for="ivLevel">Level</label>
+          <select id="ivLevel"><option>Intern / new grad</option><option selected>Mid-level</option><option>Senior</option><option>Staff</option></select></div>
+        <div style="width:110px"><label for="ivN">Questions</label>
+          <select id="ivN"><option>3</option><option selected>5</option><option>8</option></select></div>
+      </div>
+      <div><label for="ivJd">Company or job description <span class="muted">(optional)</span></label>
+        <textarea id="ivJd" rows="4" placeholder="Paste a job description, or write a focus like &quot;fintech, fraud models, heavy SQL&quot;"></textarea></div>
+      <button class="btn primary" type="submit" id="ivStart">Start interview</button>
+      <p class="hint" id="ivNote">Each message uses your own Claude usage.</p>
+    </form>
+    <div>
+      <div class="chat">
+        <div class="log" id="ivLog" aria-live="polite">
+          <div class="chat-empty" id="ivEmpty">
+            <h3>Your interviewer is waiting</h3>
+            <p>Pick a role and round, then start. Treat it like the real thing: think aloud, state assumptions, and talk through tradeoffs.</p>
+          </div>
+        </div>
+        <div class="composer" id="ivComposer" hidden>
+          <label for="ivInput" class="muted" style="font-weight:400;margin:0">Your answer</label>
+          <textarea id="ivInput" placeholder="Type your answer. Ctrl+Enter sends."></textarea>
+          <div class="partial" id="ivPartial"></div>
+          <div class="row">
+            <button class="btn mic" type="button" id="ivMic" hidden aria-label="Dictate answer"></button>
+            <button class="btn primary" type="button" id="ivSend">Send</button>
+            <button class="btn" type="button" id="ivStop" hidden>Stop</button>
+            <span style="flex:1"></span>
+            <button class="btn" type="button" id="ivEnd">End &amp; score</button>
+          </div>
+          <div class="err" id="ivErr"></div>
+        </div>
+      </div>
+      <div id="ivScore"></div>
+    </div>
+  </div>
+</section>
+
+<!-- PROGRESS -->
+<section id="v-progress" hidden>
+  <div class="head"><div><h1>Progress</h1><p>A card counts as mastered once it reaches box 4 (two-week interval) in the review schedule.</p></div></div>
+  <div class="tiles" id="tiles"></div>
+  <div class="block">
+    <h2>Mastery by topic</h2>
+    <div id="mastery"></div>
+    <div class="legend"><span class="lm">Mastered</span><span class="ls">Learning</span><span>Not started</span></div>
+  </div>
+  <div class="block">
+    <h2>Mock interview history</h2>
+    <div class="hist" id="hist"></div>
+  </div>
+  <div class="block">
+    <h2>Reset</h2>
+    <div class="confirm" id="resetBox"><button class="btn small" id="resetBtn">Erase my progress…</button></div>
+  </div>
+</section>
+
+<!-- LIBRARY -->
+<section id="v-library" hidden>
+  <div class="head"><div><h1>Question bank</h1><p>Every question with its key points. Drawn from what DS and ML loops commonly test in 2026, including the newer LLM and RAG questions.</p></div></div>
+  <div class="lib-bar">
+    <input type="search" id="libQ" placeholder="Search questions, e.g. window function, p-value, LoRA" aria-label="Search questions">
+    <select id="libT" aria-label="Filter by topic"></select>
+  </div>
+  <div class="count" id="libCount"></div>
+  <div class="lib" id="lib"></div>
+</section>
+
+</main>
+
+<script>
+/* ============ Question bank ============ */
+const TOPICS = {
+  stats:"Stats & Probability", ml:"ML Theory", dl:"Deep Learning & LLMs", sql:"SQL",
+  py:"Python & Coding", product:"Product & Experiments", sysd:"ML System Design", behav:"Behavioral"
+};
+const RAW = [
+// ---- Stats & probability
+{t:"stats",d:1,q:"Explain a p-value to a product manager with no stats background.",a:["Assume the change did nothing (the null hypothesis). The p-value is how often we'd see a difference at least this large from random noise alone.","Small p (e.g. < 0.05) means noise alone rarely produces this, so we doubt 'no effect'.","It is NOT the probability the null is true, and NOT the size or importance of the effect.","Pair it with the effect size and a confidence interval so the PM can judge business impact."]},
+{t:"stats",d:1,q:"What are Type I and Type II errors? How does statistical power relate to them?",a:["Type I (false positive, α): rejecting a true null, e.g. shipping a feature that does nothing.","Type II (false negative, β): failing to reject a false null, e.g. missing a real win.","Power = 1 − β: the chance of detecting an effect of a given size when it exists. 80% is the usual target.","Power rises with sample size, effect size, and α, and falls with variance. Lowering α trades fewer false positives for more false negatives."]},
+{t:"stats",d:1,q:"State the Central Limit Theorem and explain why it matters in practice.",a:["The mean of n i.i.d. samples with finite variance is approximately normal for large n, whatever the underlying distribution.","The standard error of the mean is σ/√n.","It justifies z/t-tests and normal confidence intervals for averages (conversion rates, revenue per user) even when the raw data are skewed.","Caveats: heavy tails (revenue) converge slowly; dependent samples break it."]},
+{t:"stats",d:2,q:"A disease affects 1% of people. A test has 99% sensitivity and 95% specificity. If someone tests positive, what's the chance they have the disease?",a:["Bayes: P(D|+) = P(+|D)P(D) / P(+).","P(+) = 0.99·0.01 + 0.05·0.99 = 0.0099 + 0.0495 = 0.0594.","P(D|+) = 0.0099 / 0.0594 ≈ 16.7%.","Insight: with a low base rate, most positives are false positives. Talk through it with 10,000 people if you blank on the formula."]},
+{t:"stats",d:1,q:"How do you correctly interpret a 95% confidence interval?",a:["If we repeated the experiment many times, 95% of intervals built this way would contain the true parameter.","It does not mean a 95% probability that the true value is in THIS interval (that's a Bayesian credible interval).","Width shows precision: wider means more uncertainty. Shrinks with √n.","If a CI for a difference excludes 0, the result is significant at α = 0.05."]},
+{t:"stats",d:2,q:"When would you use a t-test, a z-test, a chi-square test, or a Mann-Whitney U test?",a:["z-test: proportions or means with large samples or known variance (most A/B conversion tests).","t-test: comparing means with unknown variance, especially small samples. Welch's t-test when variances differ.","Chi-square: association between categorical variables or comparing proportions across several groups.","Mann-Whitney U: non-parametric comparison of distributions when data are skewed or ordinal and normality is doubtful."]},
+{t:"stats",d:2,q:"What is the expected number of fair coin flips until you get two heads in a row?",a:["Use states. E0 = expected flips from scratch, E1 = after one head.","E0 = 1 + ½E1 + ½E0 and E1 = 1 + ½·0 + ½E0.","Solving gives E0 = 6.","Interviewers care about the state-machine setup more than the number. Say it out loud."]},
+{t:"stats",d:2,q:"What is Simpson's paradox? Give an example from product analytics.",a:["A trend in every subgroup reverses or vanishes when groups are combined, because a confounder changes group mix.","Example: new checkout converts better on both mobile and desktop, but worse overall because more of its traffic is lower-converting mobile.","Fix: stratify by the confounder, randomize properly, compare within segments.","Shows why aggregated metrics need a check for mix shift."]},
+{t:"stats",d:3,q:"Explain the difference between MLE and MAP estimation.",a:["MLE picks parameters maximizing the likelihood P(data | θ).","MAP maximizes the posterior P(θ | data) ∝ P(data | θ)·P(θ), so it adds a prior.","A Gaussian prior on weights gives L2 regularization; a Laplace prior gives L1.","With lots of data, MAP converges to MLE; with little data the prior matters a lot."]},
+{t:"stats",d:2,q:"Correlation is not causation. How could you establish a causal effect without running an experiment?",a:["Name the confounders, then pick a quasi-experimental design.","Difference-in-differences: compare change over time against a control group (needs parallel trends).","Regression discontinuity: exploit a threshold cutoff. Instrumental variables: a variable that moves treatment but affects outcome only through it.","Also propensity score matching or weighting, and synthetic control. State the assumptions each method needs."]},
+{t:"stats",d:2,q:"You test 20 metrics in one A/B test and 1 is significant at p < 0.05. What do you conclude?",a:["With 20 independent tests you'd expect about 1 false positive by chance (1 − 0.95^20 ≈ 64% chance of at least one).","Correct for multiple comparisons: Bonferroni (α/m, conservative) or Benjamini-Hochberg to control the false discovery rate.","Pre-register one primary metric. Treat the others as secondary or exploratory.","Re-test the surprising metric in a follow-up experiment before acting."]},
+{t:"stats",d:3,q:"How do you calculate the sample size needed for an A/B test?",a:["Inputs: baseline rate or variance, minimum detectable effect (MDE), α (0.05), power (0.8).","Rule of thumb for two arms: n per arm ≈ 16σ²/δ². For proportions, σ² = p(1−p).","Example: p = 10%, MDE = 1pp absolute → 16·0.09/0.0001 = 14,400 per arm.","Then turn n into a duration from daily traffic, and run whole weeks to cover weekly seasonality."]},
+{t:"stats",d:1,q:"Which distribution would you use to model the number of website visits per minute, and why?",a:["Poisson: counts of independent events in a fixed interval with a constant rate λ. Mean = variance = λ.","If the variance is much larger than the mean (overdispersion, common in real traffic), use a negative binomial.","Time between arrivals is exponential.","Binomial is for a fixed number of trials with success probability p; Poisson approximates it when n is large and p small."]},
+{t:"stats",d:2,q:"You roll two fair dice. Given that at least one shows a 6, what's the probability the sum is 7?",a:["Outcomes with at least one 6: 11 (6 + 6 − 1 for double counting (6,6)).","Of those, sum = 7: (1,6) and (6,1) → 2.","Answer: 2/11.","Common trap: answering 1/6. Enumerate the conditioned sample space."]},
+{t:"stats",d:2,q:"What is bootstrapping and when would you use it?",a:["Resample the data with replacement many times, compute the statistic each time, and use that distribution for standard errors or CIs.","Useful when there's no closed form: medians, ratios, percentiles, revenue per user with heavy tails.","Assumes the sample represents the population and observations are independent. Use a block bootstrap for time series.","Percentile or BCa intervals are the usual ways to read off a CI."]},
+// ---- ML theory
+{t:"ml",d:1,q:"Explain the bias-variance tradeoff.",a:["Expected error = bias² + variance + irreducible noise.","High bias: model too simple, underfits (high train and test error).","High variance: model too flexible, overfits (low train error, high test error).","Levers: model complexity, regularization, more data, ensembling (bagging cuts variance, boosting cuts bias)."]},
+{t:"ml",d:1,q:"What's the difference between L1 and L2 regularization?",a:["L1 (Lasso) adds λΣ|w|. It drives some weights exactly to zero, so it does feature selection.","L2 (Ridge) adds λΣw². It shrinks all weights smoothly and handles correlated features better.","Geometry: the L1 constraint is a diamond whose corners sit on the axes, which produces sparse solutions.","Elastic Net mixes both. Bayesian view: L1 is a Laplace prior, L2 a Gaussian prior."]},
+{t:"ml",d:1,q:"Define precision and recall. When would you optimize for one over the other?",a:["Precision = TP/(TP+FP): of the items flagged, how many are right.","Recall = TP/(TP+FN): of the real positives, how many we caught.","Favor recall when misses are costly (cancer screening, fraud). Favor precision when false alarms are costly (spam filter hiding real email, auto-banning users).","F1 is their harmonic mean. In practice, pick the decision threshold from the business cost of each error type."]},
+{t:"ml",d:2,q:"For a heavily imbalanced dataset (0.5% positives), would you report ROC-AUC or PR-AUC?",a:["ROC-AUC can look great on imbalanced data because the false positive rate has a huge negative class in its denominator.","PR-AUC focuses on the positive class and shows the precision cost of finding positives. Prefer it here.","Baseline PR-AUC equals the positive rate (0.005), so compare against that.","Also report precision/recall at the operating threshold you'd actually use."]},
+{t:"ml",d:2,q:"How do you handle class imbalance?",a:["First pick the right metric (PR-AUC, recall at a fixed precision) instead of accuracy.","Resampling: undersample the majority, oversample the minority, or SMOTE (fit it inside CV folds only to avoid leakage).","Class weights or a cost-sensitive loss. Focal loss for deep models.","Tune the decision threshold. If you resample, recalibrate the probabilities afterwards. Get more positive labels if you can."]},
+{t:"ml",d:2,q:"Compare random forests and gradient boosted trees.",a:["Random forest: deep trees trained in parallel on bootstrap samples with random feature subsets, then averaged. Cuts variance and is hard to overfit.","Gradient boosting: shallow trees trained one after another, each fitting the residuals (gradients) of the ensemble so far. Cuts bias.","Boosting usually wins on tabular accuracy but needs tuning (learning rate, depth, n_estimators, early stopping) and can overfit noise.","RF is a strong low-effort baseline. XGBoost, LightGBM, and CatBoost are the standard boosting libraries."]},
+{t:"ml",d:3,q:"Walk me through how gradient boosting actually works.",a:["Start from a constant prediction (e.g. the log-odds of the mean).","Each round: compute the negative gradient of the loss for each sample (residuals for MSE), fit a small tree to it, and add it scaled by the learning rate.","XGBoost uses second-order (Hessian) information and regularizes leaf weights and tree size. LightGBM grows trees leaf-wise with histogram binning for speed.","A small learning rate with many trees plus early stopping on a validation set gives the best generalization."]},
+{t:"ml",d:1,q:"What is k-fold cross-validation, and how does it change for time series data?",a:["Split the data into k folds, train on k−1 and validate on the held-out fold, rotate, and average. Gives a lower-variance estimate than one split.","Use stratified k-fold for classification to keep class ratios.","For time series, never shuffle. Use forward-chaining (expanding or rolling window): train on the past, validate on the future.","Group k-fold when rows from the same user must not appear in both train and validation."]},
+{t:"ml",d:2,q:"What is data leakage? Give three examples.",a:["Information that won't be available at prediction time gets into training, so offline metrics are inflated.","Target leakage: using 'refund_issued' to predict fraud, or features computed after the event.","Train-test contamination: scaling or imputing on the full dataset before splitting, or oversampling before CV.","Temporal and group leakage: random splits on time series, or the same user in train and test. Suspiciously high AUC is the warning sign."]},
+{t:"ml",d:1,q:"What are the assumptions of linear regression?",a:["Linearity between the features and the target.","Independent errors (no autocorrelation).","Homoscedasticity: constant error variance.","Normally distributed errors (for inference), and no severe multicollinearity. Check residual plots, Q-Q plots, and VIF."]},
+{t:"ml",d:2,q:"Why does logistic regression use log loss instead of mean squared error?",a:["The model outputs probabilities via the sigmoid. Log loss is the negative log-likelihood of a Bernoulli model, so minimizing it is MLE.","MSE with a sigmoid is non-convex and gives weak gradients when predictions are confidently wrong.","Log loss is convex in the weights, so there's a single global optimum.","It heavily penalizes confident wrong predictions, which encourages calibrated probabilities."]},
+{t:"ml",d:1,q:"Which algorithms need feature scaling, and which don't?",a:["Need it: distance-based models (kNN, k-means, SVM with RBF kernel), PCA, and anything trained by gradient descent or regularized (linear/logistic regression with L1/L2, neural nets).","Don't: tree-based models (decision trees, RF, boosting), because splits are invariant to monotonic transforms.","Standardization (z-score) vs min-max: standardize by default; min-max for bounded inputs such as pixels.","Fit the scaler on training data only."]},
+{t:"ml",d:2,q:"How does k-means work? How do you choose k, and what are its limitations?",a:["Initialize k centroids (k-means++), assign each point to the nearest centroid, recompute centroids as means, repeat until stable.","Choose k with the elbow on inertia, silhouette score, gap statistic, or the business need.","Limits: assumes spherical, similar-size clusters; sensitive to scale, outliers, and initialization; needs k up front.","Alternatives: GMM (soft, elliptical clusters), DBSCAN/HDBSCAN (arbitrary shapes, finds noise)."]},
+{t:"ml",d:2,q:"Explain PCA intuitively and mathematically.",a:["Find orthogonal directions of maximum variance and project the data onto the top few.","Mathematically: eigenvectors of the covariance matrix (or SVD of the centered data). Eigenvalues give the variance explained.","Standardize features first, or high-variance units dominate.","Uses: compression, visualization, denoising, removing collinearity. Downsides: components are hard to interpret and it only captures linear structure."]},
+{t:"ml",d:1,q:"How do you handle missing data?",a:["First ask why it's missing: MCAR, MAR, or MNAR. Missingness can itself be a signal.","Simple: drop rows/columns (if few), or impute with mean/median/mode plus a 'was_missing' indicator.","Better: model-based imputation (KNN, iterative/MICE). Some models (XGBoost, LightGBM) handle NaN natively.","Fit imputers on training data only, and check that imputation doesn't distort distributions."]},
+{t:"ml",d:2,q:"What is the curse of dimensionality?",a:["As dimensions grow, data becomes sparse and the volume to cover grows exponentially.","Distances concentrate: nearest and farthest neighbors become nearly equidistant, which breaks kNN and clustering.","More features need far more data to avoid overfitting.","Remedies: feature selection, regularization, PCA or embeddings, and domain-driven features."]},
+{t:"ml",d:2,q:"How does a decision tree choose a split? Compare Gini impurity and entropy.",a:["Greedily pick the feature and threshold that most reduce impurity in the child nodes (weighted by size).","Gini = 1 − Σp². Entropy = −Σp·log p. Information gain is the drop in entropy.","They usually choose similar splits. Gini is slightly cheaper to compute. Regression trees use variance or MSE reduction.","Control overfitting with max depth, min samples per leaf, or cost-complexity pruning."]},
+{t:"ml",d:3,q:"How would you explain an individual prediction from a gradient boosting model to a stakeholder?",a:["SHAP values: each feature's contribution moving the prediction from the base value, based on Shapley values. TreeSHAP makes it fast for trees.","Show a waterfall plot for one prediction and a beeswarm summary for global importance.","LIME is a local surrogate alternative but less stable.","Caveats: correlated features split credit; explanations describe the model, not causal effects in the world."]},
+{t:"ml",d:3,q:"What is model calibration, and how do you fix a poorly calibrated classifier?",a:["Calibrated means predicted probabilities match observed frequencies: of cases scored 0.8, about 80% are positive.","Check with a reliability diagram, the Brier score, or expected calibration error.","Fix with Platt scaling (logistic on scores) or isotonic regression, fit on a held-out set.","Matters when probabilities drive decisions: pricing, expected value, risk thresholds. Boosting and resampled models are often miscalibrated."]},
+// ---- Deep learning & LLMs
+{t:"dl",d:1,q:"Explain backpropagation in plain terms.",a:["A forward pass computes predictions and the loss.","The backward pass applies the chain rule layer by layer, from the output back, to get the gradient of the loss with respect to every weight.","It reuses intermediate results, so it costs about the same as the forward pass.","An optimizer (SGD, Adam) then steps the weights against the gradient."]},
+{t:"dl",d:2,q:"What causes vanishing and exploding gradients, and how do you fix them?",a:["Repeatedly multiplying by small (or large) Jacobians through many layers shrinks (or blows up) gradients. Sigmoid and tanh saturation makes vanishing worse.","Fixes: ReLU-family activations, careful initialization (He/Xavier), and normalization (BatchNorm, LayerNorm).","Residual connections give gradients a direct path. LSTMs and GRUs gate information flow in RNNs.","Gradient clipping handles exploding gradients."]},
+{t:"dl",d:2,q:"How do dropout and batch normalization work, and why do they help?",a:["Dropout randomly zeroes activations during training (rate p), which prevents co-adaptation and acts like an ensemble. Turned off at inference, with activations scaled to match.","BatchNorm normalizes activations per mini-batch, then applies a learned scale and shift. It stabilizes and speeds up training and allows higher learning rates.","BatchNorm uses running statistics at inference and struggles with small batches. Transformers use LayerNorm instead.","Both have a regularizing effect."]},
+{t:"dl",d:2,q:"Explain self-attention in a Transformer. Why divide by √d_k?",a:["Each token is projected to a query, key, and value. Attention = softmax(QKᵀ/√d_k)·V, so each token takes a weighted mix of all tokens' values.","Multi-head attention runs several of these in parallel to capture different relationships.","Dividing by √d_k keeps dot products from growing with dimension. Large values would saturate the softmax and make gradients vanish.","Positional encodings add order information. Cost is O(n²) in sequence length."]},
+{t:"dl",d:3,q:"Your RAG chatbot gives wrong answers even though the right document is in the knowledge base. How do you debug it?",a:["Separate retrieval from generation: check whether the right chunk shows up in the top-k (recall@k) for failing queries.","Retrieval fixes: chunk size and overlap, a better embedding model, hybrid search (BM25 + dense), metadata filters, query rewriting, and a cross-encoder reranker.","Generation fixes: prompt the model to answer only from context and cite sources; reduce noisy context; handle 'I don't know'.","Build a labeled eval set and track retrieval metrics plus answer faithfulness and correctness, so changes can be measured."]},
+{t:"dl",d:2,q:"When would you use LoRA instead of full fine-tuning?",a:["LoRA freezes the base weights and learns low-rank update matrices (W + BA) in selected layers, training well under 1% of the parameters.","Use it with limited GPU memory, when you need many task-specific adapters on one base model, or for fast iteration. QLoRA adds a 4-bit quantized base.","Full fine-tuning can win when the domain shift is large and you have lots of data and compute.","Before fine-tuning at all, try prompting and RAG. Fine-tuning teaches format and behavior better than new facts."]},
+{t:"dl",d:3,q:"A deployed LLM gives confident but wrong answers in a high-stakes setting. How would you investigate and mitigate it?",a:["Investigate: collect failing examples from logs, categorize them (missing knowledge, retrieval miss, reasoning error, ambiguous prompt), and measure the rate on an eval set.","Mitigate: ground answers with retrieval and citations, constrain to provided context, and let the model abstain.","Add verification: self-consistency checks, a second-pass verifier or rules, and confidence thresholds that route to a human.","Monitor continuously: sampled human review, user feedback, and alerts on drift in quality scores."]},
+{t:"dl",d:2,q:"How do you evaluate an LLM-powered application?",a:["Define task-specific criteria (correctness, faithfulness to sources, helpfulness, safety, format) and build a golden test set from real queries.","Automatic metrics: exact match or F1 where possible; LLM-as-judge with a rubric, checked against human labels.","Human evaluation on samples, plus pairwise A/B comparisons between versions.","Track online: thumbs up/down, task completion, escalation rate, latency, and cost per query. Run evals on every prompt or model change."]},
+{t:"dl",d:1,q:"What are embeddings, and why use cosine similarity to compare them?",a:["Embeddings are dense vectors where semantic similarity becomes geometric closeness (words, sentences, users, items).","Cosine similarity compares direction and ignores magnitude: cos = a·b / (‖a‖‖b‖).","With normalized vectors, cosine similarity equals the dot product, and ranking by it matches ranking by Euclidean distance.","At scale, vector databases use approximate nearest neighbor indexes (HNSW, IVF) to search quickly."]},
+{t:"dl",d:2,q:"How does tokenization like BPE work, and why does it matter?",a:["Byte-pair encoding starts from characters or bytes and repeatedly merges the most frequent adjacent pair into a new token, building a subword vocabulary.","It handles rare and new words by splitting them into pieces, so there are no unknown tokens.","Matters for cost and context limits (priced per token), multilingual fairness (some languages need more tokens), and odd behavior with numbers and spelling.","Related: WordPiece, SentencePiece (unigram)."]},
+{t:"dl",d:1,q:"Compare CNNs, RNNs, and Transformers. When would you use each?",a:["CNNs: local receptive fields and weight sharing, translation-equivariant. Images, some audio and time series.","RNNs and LSTMs: sequential processing with a hidden state. Hard to parallelize, struggle with long dependencies.","Transformers: attention over the whole sequence, highly parallel, scale well. Dominant for text and increasingly vision (ViT).","On small data or tight latency budgets, CNNs or even gradient boosting on features can still win."]},
+{t:"dl",d:2,q:"How does Adam differ from SGD? When might you still pick SGD?",a:["Adam keeps running averages of gradients (momentum) and squared gradients, giving per-parameter adaptive learning rates with bias correction.","It converges fast with little tuning, which is why it's the default for Transformers. AdamW decouples weight decay properly.","SGD with momentum sometimes generalizes better, as in classic computer vision training.","Both depend on learning rate schedules: warmup, cosine decay."]},
+// ---- SQL
+{t:"sql",d:1,q:"Find the second highest salary from an employees table.",a:["Use DENSE_RANK so ties at the top don't break the answer.","Alternative: MAX(salary) WHERE salary < (SELECT MAX(salary) ...).","Ask about ties and the case where no second salary exists (return NULL)."],code:"SELECT salary\nFROM (\n  SELECT salary, DENSE_RANK() OVER (ORDER BY salary DESC) AS rnk\n  FROM employees\n) t\nWHERE rnk = 2\nLIMIT 1;"},
+{t:"sql",d:1,q:"What's the difference between WHERE and HAVING?",a:["WHERE filters rows before grouping. It can't reference aggregates.","HAVING filters groups after GROUP BY. It can reference aggregates like COUNT(*) > 5.","Logical order: FROM → JOIN → WHERE → GROUP BY → HAVING → SELECT → window functions → ORDER BY → LIMIT.","Put non-aggregate filters in WHERE for performance."]},
+{t:"sql",d:2,q:"Write a query for each user's running total of spend, ordered by date.",a:["Window function with PARTITION BY user and ORDER BY date.","The default frame with ORDER BY is RANGE UNBOUNDED PRECEDING, which lumps together rows with the same date. Use ROWS for a strict row-by-row total."],code:"SELECT user_id, order_date, amount,\n       SUM(amount) OVER (\n         PARTITION BY user_id\n         ORDER BY order_date\n         ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW\n       ) AS running_total\nFROM orders;"},
+{t:"sql",d:2,q:"Given a table events(user_id, event_date), compute a 7-day rolling average of daily active users.",a:["Aggregate to DAU per day first, then apply a window over 6 preceding rows.","Make sure there's a row for every date (join to a date spine), or use a RANGE interval frame, so missing days don't distort the window."],code:"WITH dau AS (\n  SELECT event_date, COUNT(DISTINCT user_id) AS dau\n  FROM events\n  GROUP BY event_date\n)\nSELECT event_date, dau,\n       AVG(dau) OVER (\n         ORDER BY event_date\n         ROWS BETWEEN 6 PRECEDING AND CURRENT ROW\n       ) AS dau_7d_avg\nFROM dau;"},
+{t:"sql",d:2,q:"You LEFT JOIN users to orders and add WHERE orders.status = 'paid'. What goes wrong?",a:["The WHERE filter removes rows where orders columns are NULL, which turns the LEFT JOIN into an INNER JOIN. Users with no paid orders disappear.","Put the condition in the ON clause to keep all users.","Also watch for fan-out: joining one-to-many inflates SUMs and COUNTs on the 'one' side."],code:"SELECT u.user_id, COUNT(o.order_id) AS paid_orders\nFROM users u\nLEFT JOIN orders o\n  ON o.user_id = u.user_id\n AND o.status = 'paid'\nGROUP BY u.user_id;"},
+{t:"sql",d:3,q:"Compute day-1 retention: the share of users who came back the day after signing up.",a:["Join signups to activity on the next day and divide distinct returners by distinct signups, per signup date.","Clarify the definition: exactly day 1, or within 7 days? Calendar day or 24 hours? Which time zone?","Date arithmetic syntax varies: DATE_ADD, + INTERVAL '1 day', DATEADD."],code:"SELECT s.signup_date,\n       COUNT(DISTINCT s.user_id) AS signups,\n       COUNT(DISTINCT a.user_id) AS returned_d1,\n       COUNT(DISTINCT a.user_id) * 1.0 / COUNT(DISTINCT s.user_id) AS d1_retention\nFROM signups s\nLEFT JOIN activity a\n  ON a.user_id = s.user_id\n AND a.activity_date = s.signup_date + INTERVAL '1 day'\nGROUP BY s.signup_date;"},
+{t:"sql",d:2,q:"Get the top 3 products by revenue in each category. When would you use ROW_NUMBER, RANK, or DENSE_RANK?",a:["ROW_NUMBER: unique 1,2,3 and breaks ties arbitrarily (exactly 3 rows per group).","RANK: ties share a rank and leave gaps (1,1,3). DENSE_RANK: ties share a rank with no gaps (1,1,2).","Ask how ties should be handled. That choice decides the function."],code:"WITH r AS (\n  SELECT category, product_id, SUM(revenue) AS rev,\n         ROW_NUMBER() OVER (PARTITION BY category\n                            ORDER BY SUM(revenue) DESC) AS rn\n  FROM sales\n  GROUP BY category, product_id\n)\nSELECT category, product_id, rev\nFROM r\nWHERE rn <= 3;"},
+{t:"sql",d:1,q:"How do you find duplicate rows on email in a users table, and keep only the earliest one?",a:["GROUP BY email HAVING COUNT(*) > 1 finds them.","To dedupe, rank within each email by created_at and keep rn = 1."],code:"-- find\nSELECT email, COUNT(*)\nFROM users GROUP BY email HAVING COUNT(*) > 1;\n\n-- keep earliest\nSELECT * FROM (\n  SELECT *, ROW_NUMBER() OVER (PARTITION BY email ORDER BY created_at) AS rn\n  FROM users\n) t WHERE rn = 1;"},
+{t:"sql",d:2,q:"Calculate month-over-month revenue growth.",a:["Aggregate to monthly revenue, then use LAG to get the previous month.","Guard against division by zero with NULLIF.","DATE_TRUNC syntax differs by engine; mention that."],code:"WITH m AS (\n  SELECT DATE_TRUNC('month', order_date) AS month, SUM(amount) AS revenue\n  FROM orders GROUP BY 1\n)\nSELECT month, revenue,\n       (revenue - LAG(revenue) OVER (ORDER BY month))\n         / NULLIF(LAG(revenue) OVER (ORDER BY month), 0) AS mom_growth\nFROM m\nORDER BY month;"},
+{t:"sql",d:3,q:"Find users who logged in on at least 3 consecutive days.",a:["Gaps-and-islands: subtract ROW_NUMBER (in days) from the date. Consecutive dates share the same group key.","Dedupe to one row per user per day first.","Alternative: LAG/LEAD comparisons, but islands generalize to any streak length."],code:"WITH d AS (\n  SELECT DISTINCT user_id, login_date FROM logins\n), g AS (\n  SELECT user_id, login_date,\n         login_date - (ROW_NUMBER() OVER (PARTITION BY user_id\n                                          ORDER BY login_date)) * INTERVAL '1 day' AS grp\n  FROM d\n)\nSELECT DISTINCT user_id\nFROM g\nGROUP BY user_id, grp\nHAVING COUNT(*) >= 3;"},
+// ---- Python & coding
+{t:"py",d:1,q:"Compare Python lists, tuples, sets, and dicts, including lookup complexity.",a:["List: ordered, mutable. Membership test O(n), append amortized O(1), index O(1).","Tuple: ordered, immutable, hashable if its contents are. Good for fixed records and dict keys.","Set: unordered unique items, average O(1) membership. Dict: key-value hash map, average O(1) get and set, keeps insertion order (3.7+).","Interview tip: swapping a list membership check for a set often turns O(n²) into O(n)."]},
+{t:"py",d:2,q:"In pandas, what's the difference between groupby().agg() and groupby().transform()?",a:["agg reduces each group to one row (summary table).","transform returns a result aligned to the original rows, so you can add group-level stats as a column.","apply is the flexible but slow fallback.","Example: share of each order in the user's total spend."],code:"df['user_total'] = df.groupby('user_id')['amount'].transform('sum')\ndf['share'] = df['amount'] / df['user_total']\n\nsummary = df.groupby('user_id').agg(total=('amount', 'sum'),\n                                    orders=('order_id', 'nunique'))"},
+{t:"py",d:2,q:"Implement cosine similarity in NumPy, both for two vectors and for a query against a matrix.",a:["Normalize, then take a dot product. Vectorize instead of looping.","Guard against zero-norm vectors.","For top-k, use np.argpartition for O(n) selection before sorting the k results."],code:"import numpy as np\n\ndef cosine(a, b):\n    return a @ b / (np.linalg.norm(a) * np.linalg.norm(b) + 1e-12)\n\ndef top_k(query, M, k=5):\n    Mn = M / (np.linalg.norm(M, axis=1, keepdims=True) + 1e-12)\n    q = query / (np.linalg.norm(query) + 1e-12)\n    sims = Mn @ q\n    idx = np.argpartition(-sims, k)[:k]\n    return idx[np.argsort(-sims[idx])], sims"},
+{t:"py",d:2,q:"Write a function that returns the moving average of a stream of numbers with window size k.",a:["Keep a deque and a running sum for O(1) per update instead of re-summing the window.","Clarify how to handle the first k−1 values (partial window or None)."],code:"from collections import deque\n\nclass MovingAverage:\n    def __init__(self, k):\n        self.k, self.q, self.total = k, deque(), 0.0\n\n    def next(self, x):\n        self.q.append(x)\n        self.total += x\n        if len(self.q) > self.k:\n            self.total -= self.q.popleft()\n        return self.total / len(self.q)"},
+{t:"py",d:3,q:"How do you sample k items uniformly from a stream of unknown length in one pass?",a:["Reservoir sampling: keep the first k items. For item i (0-indexed, i ≥ k), pick j uniformly from [0, i] and replace slot j if j < k.","Every item ends up kept with probability k/n. O(n) time, O(k) memory.","Common follow-up: prove it by induction."],code:"import random\n\ndef reservoir(stream, k):\n    res = []\n    for i, x in enumerate(stream):\n        if i < k:\n            res.append(x)\n        else:\n            j = random.randint(0, i)\n            if j < k:\n                res[j] = x\n    return res"},
+{t:"py",d:3,q:"Implement k-means from scratch in NumPy.",a:["Vectorize the distance computation with broadcasting.","Handle empty clusters (re-seed them) and stop on convergence.","Mention k-means++ initialization as an improvement over random choice."],code:"import numpy as np\n\ndef kmeans(X, k, iters=100, seed=0):\n    rng = np.random.default_rng(seed)\n    C = X[rng.choice(len(X), k, replace=False)]\n    for _ in range(iters):\n        d = ((X[:, None, :] - C[None, :, :]) ** 2).sum(-1)\n        labels = d.argmin(1)\n        newC = np.array([X[labels == j].mean(0) if (labels == j).any()\n                         else X[rng.integers(len(X))] for j in range(k)])\n        if np.allclose(newC, C):\n            break\n        C = newC\n    return C, labels"},
+{t:"py",d:1,q:"Why is vectorized pandas or NumPy code faster than df.apply or a Python loop?",a:["Vectorized operations run in compiled C over contiguous arrays and skip per-element Python interpreter overhead.","apply with a Python function is essentially a loop with extra overhead.","Prefer built-in methods (.str, .dt, np.where, np.select), then numba or Cython if really needed.","Also reduce memory: category dtypes, downcast numerics, and avoid object columns."]},
+{t:"py",d:1,q:"What does a generator do in Python, and when would you use one?",a:["A function with yield returns a lazy iterator that produces values on demand and keeps its state between calls.","Constant memory for large or infinite sequences: streaming files line by line, batching data.","Generator expressions: (x*x for x in data).","Can be consumed only once."]},
+{t:"py",d:1,q:"Remove duplicates from a list while preserving order.",a:["Track seen items in a set: O(n).","One-liner: list(dict.fromkeys(items)), since dicts keep insertion order.","Items must be hashable; otherwise convert them (e.g. tuples)."],code:"def dedupe(items):\n    seen, out = set(), []\n    for x in items:\n        if x not in seen:\n            seen.add(x)\n            out.append(x)\n    return out"},
+{t:"py",d:2,q:"Compute ROC-AUC by hand without sklearn.",a:["AUC is the probability that a random positive scores higher than a random negative.","Rank-based (Mann-Whitney) formula: sort by score, sum the ranks of the positives.","AUC = (sum_ranks_pos − n_pos(n_pos+1)/2) / (n_pos · n_neg). Use average ranks for ties."],code:"import numpy as np\nfrom scipy.stats import rankdata\n\ndef auc(y, s):\n    y = np.asarray(y); r = rankdata(s)\n    n1 = y.sum(); n0 = len(y) - n1\n    return (r[y == 1].sum() - n1 * (n1 + 1) / 2) / (n1 * n0)"},
+// ---- Product & experimentation
+{t:"product",d:2,q:"Daily active users dropped 10% yesterday. How do you investigate?",a:["Clarify: which metric definition, a sudden drop or a trend, and is it real (check data pipelines, logging changes, dashboard bugs)?","Check external factors: holidays, outages, competitor launches, seasonality vs last year.","Segment: platform, app version, country, new vs returning users, acquisition channel. Find where the drop concentrates.","Check internal changes: releases, experiments, marketing spend. Form a hypothesis, validate it, and recommend action."]},
+{t:"product",d:2,q:"What metrics would you use to measure the success of a new 'Stories' feature in a social app?",a:["Start from the goal: engagement and creation without cannibalizing core use.","Adoption: % of DAU who view or post Stories. Engagement: stories viewed per user, completion rate, replies.","North-star tie-in: time spent or sessions per user, D7/D30 retention.","Guardrails: feed engagement (cannibalization), app performance, reports or blocks. Look at creators and viewers separately."]},
+{t:"product",d:2,q:"Design an A/B test for a redesigned checkout button.",a:["Hypothesis and primary metric: checkout conversion per visitor. Secondary: revenue per visitor, time to purchase. Guardrails: refunds, errors, latency.","Randomize by user (not session) for a consistent experience. Compute sample size from baseline, MDE, α, and power.","Run whole weeks, don't peek (or use sequential testing), and check sample ratio mismatch.","Analyze with a two-proportion z-test or regression with CUPED. Check segments for heterogeneity before deciding."]},
+{t:"product",d:3,q:"How do you run experiments in a two-sided marketplace (like ride-sharing) where users interfere with each other?",a:["Interference breaks SUTVA: treated riders take drivers from control riders, which biases the estimate (often overstated).","Cluster randomization by geography or market.","Switchback tests: alternate treatment and control across time windows within a region.","Or randomize on one side only and measure both sides; use budget-split designs for ads. Expect tradeoffs in variance and power."]},
+{t:"product",d:2,q:"What is the novelty effect, and how do you detect it?",a:["Users engage more with something just because it's new; the lift fades as the novelty wears off. The opposite is change aversion.","Detect it: plot treatment effect over time, and compare new users (no prior expectation) with existing users.","Mitigate: run longer, judge on the stable period, keep a long-term holdout.","Watch for primacy effects too."]},
+{t:"product",d:2,q:"What is a sample ratio mismatch, and what does it tell you?",a:["The observed split differs from the designed split (e.g. 50.8/49.2 on a 50/50 test), checked with a chi-square test.","It signals a broken experiment: bugs in assignment, redirects, bots, or the treatment itself causing crashes and dropped logging.","Don't trust the results until it's explained.","Check SRM by segment (browser, platform) to find the source."]},
+{t:"product",d:2,q:"Your A/B test shows a statistically significant 0.2% lift. Would you launch?",a:["Statistical significance is not the same as practical significance: compare the lift and its CI against the MDE and business value.","Weigh costs: engineering maintenance, complexity, risks to guardrail metrics.","Check robustness: novelty, segment effects, SRM, and whether this metric was pre-registered as primary.","At huge scale (billions of sessions), 0.2% can be worth a lot. Make the call explicit with expected value."]},
+{t:"product",d:1,q:"What would you pick as the North Star metric for a music streaming service, and why?",a:["A good North Star reflects value delivered to users and predicts long-term revenue.","Candidate: time spent listening per user per week, or weekly active listeners.","Sanity-check against gaming (autoplay inflates time), and pair it with retention and subscriber conversion.","Break it into inputs: discovery, playlist creation, sessions, skips."]},
+{t:"product",d:3,q:"What is the 'peeking' problem in A/B tests, and how do you fix it?",a:["Checking p-values repeatedly and stopping as soon as p < 0.05 inflates the false positive rate well above 5%.","Fix: fix the sample size and duration up front and analyze once.","Or use sequential methods built for continuous monitoring: group sequential designs with alpha spending, mSPRT or always-valid p-values.","Bayesian approaches still need decision rules decided in advance."]},
+{t:"product",d:3,q:"What is CUPED, and why would you use it?",a:["Controlled-experiment Using Pre-Experiment Data: adjust the metric with a pre-period covariate. Y_adj = Y − θ(X − mean X), where θ = cov(X,Y)/var(X).","Reduces variance (often 20-50%), giving shorter tests or a smaller MDE without bias, because pre-period data are independent of treatment.","Works best when the pre-period metric correlates strongly with the outcome.","Close cousin of regression adjustment (ANCOVA)."]},
+{t:"product",d:2,q:"You can't run an A/B test for a feature (e.g. a pricing change by law must apply to everyone). How do you measure its impact?",a:["Use a quasi-experiment: difference-in-differences against a comparable unaffected market or segment.","Synthetic control: build a weighted combination of control units that matches the pre-period trend.","Interrupted time series with seasonality modeled; regression discontinuity if there's a threshold.","State the assumptions and run placebo tests to build confidence."]},
+// ---- ML system design
+{t:"sysd",d:3,q:"Design a product recommendation system for an e-commerce site.",a:["Clarify goal and metric: CTR, conversion, or revenue per session; online A/B test as the final judge. Latency budget, catalog size.","Two stages: candidate generation (collaborative filtering, two-tower embeddings with ANN, co-purchase, popularity) then ranking (gradient boosting or deep model on user, item, and context features).","Data: impressions, clicks, purchases as implicit feedback; handle position bias, negative sampling, and cold start (content features, popularity).","Serving: precomputed embeddings, feature store, caching. Monitoring, retraining cadence, and diversity or business rules in re-ranking."]},
+{t:"sysd",d:3,q:"Design a real-time fraud detection system for card payments.",a:["Constraints: decide in under ~100ms, extreme class imbalance, adversaries who adapt, labels (chargebacks) arrive weeks late.","Features: transaction amount and merchant, velocity features (count/sum over 1h/24h), device and geo anomalies, graph links between accounts. Use a streaming feature store.","Model: gradient boosting plus rules, with thresholds tuned to cost (fraud loss vs false-decline cost). Add a review queue for gray-zone scores.","Feedback loop: delayed labels, drift monitoring, frequent retraining, and backtesting on time-based splits."]},
+{t:"sysd",d:3,q:"Design the ranking system for a social media news feed.",a:["Objective: a weighted mix of predicted actions (like, comment, share, dwell time) minus negative signals (hide, report). Define the weights with product teams.","Pipeline: candidate sourcing (follows, groups, recommended) → lightweight first-pass ranker → heavy multi-task neural ranker → re-ranking for diversity, freshness, and integrity.","Training data from logged impressions. Be careful with feedback loops and position bias (use exploration).","Evaluate offline (AUC/NDCG per task) and online through A/B tests on long-term metrics like retention."]},
+{t:"sysd",d:2,q:"Your model's performance in production is degrading. How do you detect and handle drift?",a:["Types: data drift (input distribution shifts), concept drift (the input-to-label relationship changes), and upstream pipeline breakage.","Monitor input feature distributions (PSI, KS tests), prediction distributions, and data quality (nulls, schema).","Track outcome metrics once labels arrive, and use proxy metrics before that.","Respond: alerting, root-cause analysis, retraining on recent data, scheduled or triggered retraining, and a fallback model."]},
+{t:"sysd",d:2,q:"When would you choose batch inference versus real-time inference?",a:["Batch: predictions precomputed on a schedule (nightly churn scores, recommendations emails). Cheap and simple, but stale.","Real-time: computed per request (fraud, search ranking). Fresh and context-aware, but needs low-latency serving and online features.","Hybrid: precompute embeddings or candidates in batch, score in real time.","Decide on freshness needs, latency SLA, request volume, and cost."]},
+{t:"sysd",d:2,q:"What is training-serving skew, and how do you prevent it?",a:["The model sees different features at serving time than at training time: different code paths, time-travel leakage in training, stale or missing online features.","Prevent with a feature store that serves the same feature definitions offline and online, plus point-in-time-correct joins for training data.","Log the served features and train on those logs.","Monitor by comparing online and offline feature distributions."]},
+{t:"sysd",d:3,q:"Design an LLM-powered customer support assistant that answers from company docs.",a:["RAG pipeline: ingest and chunk docs with metadata, embed, store in a vector index; retrieve with hybrid search and a reranker; generate with citations.","Guardrails: answer only from retrieved context, abstain or hand off to a human when confidence is low, PII redaction, prompt-injection defenses.","Cost and latency: cache frequent questions, route easy queries to a smaller model, limit context size.","Evaluation: golden Q&A set, faithfulness and correctness scoring, deflection rate, CSAT, escalation rate; feed failures back into the docs and eval set."]},
+{t:"sysd",d:2,q:"How do you handle the cold-start problem in recommendations?",a:["New users: popularity or trending by region, onboarding questions, context (device, referral source), then quickly use early interactions.","New items: content-based features and embeddings (text, image), plus exploration through bandits to collect signal.","Hybrid models that combine collaborative and content features.","Measure cold-start segments separately in evaluation."]},
+// ---- Behavioral
+{t:"behav",d:1,q:"Walk me through a data science project you're proud of, end to end.",a:["Use STAR or a problem → approach → impact arc. Lead with the business problem and why it mattered.","Show judgment: how you framed it, the data issues, the baseline, why you chose this model, the tradeoffs you made.","Quantify impact (revenue, time saved, metric lift) and how you validated it (A/B test, backtest).","End with what you'd do differently. Keep it to about 2-3 minutes and be ready for deep-dive follow-ups."]},
+{t:"behav",d:1,q:"Tell me about a time your analysis or model was wrong.",a:["Pick a real mistake with stakes, not a humble-brag.","Explain how you found it, owned it, and communicated it quickly to stakeholders.","Describe the fix and the process change that prevents a repeat (tests, validation checks, peer review).","Interviewers are looking for ownership, honesty, and learning."]},
+{t:"behav",d:1,q:"How would you explain a complex model result to a non-technical executive?",a:["Lead with the decision and the 'so what', then the evidence. Skip the math unless asked.","Use analogies, one clear visual, and concrete numbers in business units (dollars, customers).","Be upfront about uncertainty and limitations in plain words.","Finish with a recommendation and next steps. Give an example from your experience."]},
+{t:"behav",d:2,q:"Tell me about a time you disagreed with a product manager or stakeholder.",a:["Set up the context and why the disagreement mattered.","Show that you listened to their goals and brought data, not just opinion. Propose a test or analysis to resolve it.","Show the resolution, including disagree-and-commit if it went their way.","Highlight the relationship staying strong and the outcome."]},
+{t:"behav",d:2,q:"You get five urgent analysis requests from different teams. How do you prioritize?",a:["Clarify each request's decision, deadline, and impact. Some requests are really questions that a quick answer settles.","Prioritize by business impact and urgency; align with your manager on tradeoffs.","Communicate timelines openly, offer quick partial answers, and push back on low-value work.","Long term: build self-serve dashboards or tools for repeated questions."]},
+{t:"behav",d:1,q:"Why do you want this data science role, and why this company?",a:["Connect your skills and past work to the specific problems this team works on. Research the product and their data challenges.","Show what excites you about the domain, beyond the job title.","Mention what you want to learn and how you'll contribute early.","Keep it specific; generic answers stand out badly."]}
+];
+const BANK = (() => { const n = {}; return RAW.map(x => { n[x.t] = (n[x.t] || 0) + 1; return { ...x, id: x.t + "-" + n[x.t] }; }); })();
+const BY_ID = Object.fromEntries(BANK.map(b => [b.id, b]));
+
+/* ============ helpers ============ */
+const $ = s => document.querySelector(s);
+const el = (tag, attrs = {}, ...kids) => { const e = document.createElement(tag); for (const [k, v] of Object.entries(attrs)) { if (k === "class") e.className = v; else if (k === "text") e.textContent = v; else if (k.startsWith("on")) e.addEventListener(k.slice(2), v); else if (v !== false && v != null) e.setAttribute(k, v === true ? "" : v); } for (const c of kids.flat()) if (c != null) e.append(c); return e; };
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+function md(s) { let h = esc(s); h = h.replace(/```[a-zA-Z0-9]*\n?([\s\S]*?)```/g, (m, c) => "<pre>" + c.replace(/\n$/, "") + "</pre>"); h = h.replace(/`([^`\n]+)`/g, "<code>$1</code>"); h = h.replace(/\*\*([^*\n]+)\*\*/g, "<strong>$1</strong>"); return h; }
+const today = () => new Date().toISOString().slice(0, 10);
+const MIC_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg>';
+const pips = (n, of = 5) => el("span", { class: "pips", "aria-hidden": "true" }, Array.from({ length: of }, (_, i) => el("i", { class: i < n ? "f" : "" })));
+const clamp5 = v => Math.max(1, Math.min(5, Math.round(Number(v) || 0)));
+const arr = v => Array.isArray(v) ? v.map(String).filter(Boolean) : [];
+
+/* ============ state + storage ============ */
+const LS_KEY = "interview-loop-v1";
+const blank = () => ({ v: 1, cards: {}, sessions: [], log: {}, prefs: { topics: Object.keys(TOPICS), level: "Mid-level" } });
+function normalize(d) { const b = blank(); d = d ? JSON.parse(JSON.stringify(d)) : {}; return { ...b, ...d, cards: d.cards || {}, sessions: d.sessions || [], log: d.log || {}, prefs: { ...b.prefs, ...(d.prefs || {}) } }; }
+function lsGet() { try { const s = localStorage.getItem(LS_KEY); return s ? JSON.parse(s) : null; } catch { return null; } }
+function lsSet(v) { try { localStorage.setItem(LS_KEY, JSON.stringify(v)); } catch {} }
+let state = normalize(lsGet());
+let cloudRef = null, saving = false, dirty = false, saveTimer = null;
+function setChip(mode) { const c = $("#saveChip"); c.className = "save" + (mode === "cloud" ? " cloud" : mode === "err" ? " err" : ""); c.textContent = mode === "cloud" ? "Saved to your account" : mode === "err" ? "Couldn't save to your account" : "Saved in this browser"; }
+function save() { lsSet(state); if (!cloudRef) return; dirty = true; clearTimeout(saveTimer); saveTimer = setTimeout(flush, 1200); }
+async function flush() { if (saving || !dirty || !cloudRef) return; saving = true; dirty = false; try { await cloudRef.set(JSON.parse(JSON.stringify(state))); setChip("cloud"); } catch (e) { setChip("err"); } finally { saving = false; if (dirty) flush(); } }
+const hasProgress = s => Object.keys(s.cards).length > 0 || s.sessions.length > 0;
+async function initCloud() {
+  if (!window.claude || !window.claude.use) return;
+  try {
+    const [db, user] = await Promise.all([claude.use("db"), claude.use("user")]);
+    if (!db || !user) return;
+    const uid = await user.id(); if (!uid) return;
+    const ref = db.doc("data/users/" + uid + "/progress");
+    const snap = await ref.get();
+    if (snap.exists) { state = normalize(snap.data()); lsSet(state); current = null; renderAll(); }
+    cloudRef = ref; setChip("cloud");
+    if (!snap.exists && hasProgress(state)) { dirty = true; flush(); }
+  } catch (e) { /* stay local */ }
+}
+
+/* ============ Claude (sample) + dictation ============ */
+const samplePromise = (window.claude && window.claude.use) ? claude.use("sample") : Promise.resolve(null);
+let aiOff = false;
+samplePromise.then(s => { if (!s) disableAI(); });
+function disableAI() { aiOff = true; document.querySelectorAll("[data-ai]").forEach(e => e.hidden = true); const n = $("#ivNote"); if (n) n.textContent = "Claude isn't available in this view, so mock interviews are off. Card practice still works."; const st = $("#ivStart"); if (st) st.disabled = true; }
+function aiError(e) {
+  const c = e && e.code;
+  if (["not_granted", "sampling_disabled", "not_declared", "capability_disabled", "capability_removed"].includes(c)) { disableAI(); return "Claude isn't available on this page, so AI feedback is off. You can still practice with the key points."; }
+  if (c === "rate_limited") return "You've hit a usage limit. Try again in a little while.";
+  if (c === "session_expired") return "Your session expired. Sign in again, then retry.";
+  if (c === "refused") return "Claude couldn't respond to that. Try rephrasing your answer.";
+  if (c === "invalid_json") return "The feedback came back in an unexpected format. Try again.";
+  if (c === "prompt_too_large") return "That's too much text to send at once. Shorten it and retry.";
+  return "Couldn't reach Claude. Check your connection and try again.";
+}
+
+let dict = null, dictTarget = null, dictBtn = null, listening = false;
+const micButtons = [];
+function wireMic(btn, target, partialEl) { for (let i = micButtons.length - 1; i >= 0; i--) if (!micButtons[i].btn.isConnected) micButtons.splice(i, 1); btn.innerHTML = MIC_SVG; micButtons.push({ btn, target, partialEl }); if (dict) btn.hidden = false;
+  btn.addEventListener("click", () => {
+    if (!dict) return;
+    if (listening && dictTarget === target) { dict.stop().catch(() => {}); return; }
+    dictTarget = target; dictBtn = btn; paintMics();
+    if (listening) return;
+    dict.start().catch(e => { if (e && e.code === "not_granted") { micButtons.forEach(m => m.btn.hidden = true); dict = null; } });
+  }); }
+function paintMics() { micButtons.forEach(m => { const on = listening && m.btn === dictBtn; m.btn.classList.toggle("on", on); m.btn.setAttribute("aria-pressed", on ? "true" : "false"); m.btn.setAttribute("aria-label", on ? "Stop dictation" : "Dictate answer"); if (!on && m.partialEl) m.partialEl.textContent = ""; }); }
+if (window.claude && window.claude.use) claude.use("dictation").then(d => {
+  if (!d) return; dict = d; micButtons.forEach(m => m.btn.hidden = false);
+  d.onFinal(({ text }) => { if (!dictTarget || !text) return; const v = dictTarget.value; dictTarget.value = v + (v && !/\s$/.test(v) ? " " : "") + text; dictTarget.dispatchEvent(new Event("input")); const m = micButtons.find(m => m.target === dictTarget); if (m && m.partialEl) m.partialEl.textContent = ""; });
+  d.onPartial(({ text }) => { const m = micButtons.find(m => m.target === dictTarget); if (m && m.partialEl) m.partialEl.textContent = text ? "Hearing: " + text : ""; });
+  d.onState(({ state: s }) => { listening = s === "listening"; paintMics(); });
+}).catch(() => {});
+
+/* ============ spaced repetition ============ */
+const INTERVALS = [0, 1, 3, 7, 14, 30, 60];
+const GRADES = [{ k: "Again", c: "g0" }, { k: "Hard", c: "g1" }, { k: "Good", c: "g2" }, { k: "Easy", c: "g3" }];
+function nextFor(id, g) {
+  const c = state.cards[id] || { box: 0 }; let box = c.box;
+  if (g === 0) box = 0; else if (g === 1) box = Math.max(1, box); else if (g === 2) box = Math.min(6, box + 1); else box = Math.min(6, box + 2);
+  const days = g === 0 ? 0 : g === 1 ? Math.max(1, Math.round(INTERVALS[box] / 2)) : INTERVALS[box];
+  return { box, days };
+}
+const fmtDays = d => d === 0 ? "10 min" : d === 1 ? "1 day" : d < 30 ? d + " days" : Math.round(d / 30) + " mo";
+function grade(id, g) {
+  const c = state.cards[id] || { box: 0, seen: 0 }; const { box, days } = nextFor(id, g);
+  state.cards[id] = { box, due: g === 0 ? Date.now() + 6e5 : Date.now() + days * 864e5, seen: (c.seen || 0) + 1, last: g, ts: Date.now() };
+  const t = today(); state.log[t] = (state.log[t] || 0) + 1;
+  const keys = Object.keys(state.log).sort(); while (keys.length > 90) delete state.log[keys.shift()];
+  save();
+}
+function queue() {
+  const now = Date.now(); const pool = BANK.filter(b => state.prefs.topics.includes(b.t));
+  const due = pool.filter(b => state.cards[b.id] && state.cards[b.id].due <= now).sort((a, b) => state.cards[a.id].due - state.cards[b.id].due);
+  const fresh = pool.filter(b => !state.cards[b.id]);
+  return { due, fresh, pool };
+}
+
+/* ============ practice view ============ */
+let current = null, revealed = false, fbState = null, fbCtl = null;
+function pickNext(skipId) {
+  const { due, fresh } = queue();
+  const d = due.filter(b => b.id !== skipId); if (d.length) return d[0];
+  const f = fresh.filter(b => b.id !== skipId); if (f.length) return f[Math.floor(Math.random() * f.length)];
+  return null;
+}
+function renderChips() {
+  const host = $("#topicChips"); host.replaceChildren();
+  for (const [k, name] of Object.entries(TOPICS)) {
+    const on = state.prefs.topics.includes(k);
+    host.append(el("button", { class: "chip", type: "button", "aria-pressed": on ? "true" : "false", onclick: () => {
+      const t = new Set(state.prefs.topics); on ? t.delete(k) : t.add(k); if (t.size === 0) return;
+      state.prefs.topics = Object.keys(TOPICS).filter(x => t.has(x)); save();
+      if (current && !t.has(current.t)) current = null; renderPractice();
+    } }, name));
+  }
+}
+function renderQueue() { const { due, fresh, pool } = queue(); const q = $("#queueInfo"); q.replaceChildren(el("b", { text: String(due.length) }), " due · ", el("b", { text: String(fresh.length) }), " new · ", el("b", { text: String(pool.length) }), " in selection"); }
+function diffEl(d) { return el("span", { class: "diff", title: ["", "Warm-up", "Standard", "Hard"][d] }, [1, 2, 3].map(i => el("i", { class: i <= d ? "f" : "" })), " " + ["", "Warm-up", "Standard", "Hard"][d]); }
+function boxLabel(id) { const c = state.cards[id]; if (!c) return "New card"; const due = c.due - Date.now(); return "Box " + c.box + (due > 0 ? " · due in " + fmtDays(Math.max(1, Math.round(due / 864e5))) : " · due now"); }
+function renderPractice() {
+  renderChips(); renderQueue();
+  const host = $("#cardHost");
+  if (!current) { current = pickNext(); revealed = false; fbState = null; }
+  if (!current) {
+    const nextDue = Object.entries(state.cards).filter(([id]) => state.prefs.topics.includes(BY_ID[id]?.t)).map(([, c]) => c.due).sort((a, b) => a - b)[0];
+    host.replaceChildren(el("div", { class: "card empty" }, el("h2", { text: "All caught up" }), el("p", { class: "muted", text: nextDue ? "Your next card is due in " + fmtDays(Math.max(1, Math.round((nextDue - Date.now()) / 864e5))) + ". Add more topics above, or run a mock interview." : "Add more topics above, or run a mock interview." }), el("a", { class: "btn primary", href: "#interview" }, "Start a mock interview")));
+    return;
+  }
+  const b = current;
+  const ans = el("textarea", { id: "ansBox", rows: "5", placeholder: "Answer as you would out loud in the interview." });
+  ans.value = fbState?.draft || "";
+  ans.addEventListener("input", () => { fbState = { ...(fbState || {}), draft: ans.value }; });
+  const partial = el("div", { class: "partial" });
+  const mic = el("button", { class: "btn mic", type: "button", hidden: true, "aria-label": "Dictate answer" });
+  wireMic(mic, ans, partial);
+  const fbBtn = el("button", { class: "btn", type: "button", "data-ai": "", hidden: aiOff, onclick: () => getFeedback(ans.value) }, "Get feedback from Claude");
+  const revealBtn = el("button", { class: "btn primary", type: "button", onclick: () => { revealed = true; renderPractice(); } }, "Show key points");
+  const skipBtn = el("button", { class: "btn", type: "button", onclick: () => { const id = current.id; current = pickNext(id) || current; revealed = false; fbState = null; renderPractice(); } }, "Skip");
+
+  const kids = [
+    el("div", { class: "meta" }, el("span", { class: "tag", text: TOPICS[b.t] }), diffEl(b.d), el("span", { class: "boxlbl", text: boxLabel(b.id) })),
+    el("div", { class: "qtext", text: b.q }),
+    el("div", {}, el("label", { for: "ansBox" }, "Your answer ", el("span", { class: "muted", style: "font-weight:400", text: "(optional, type or dictate)" })), ans, partial),
+    el("div", { class: "row" }, mic, fbBtn, revealed ? null : revealBtn, el("span", { style: "flex:1" }), skipBtn, el("span", { class: "hint", text: revealed ? "Keys 1-4 grade" : "Space shows key points" }))
+  ];
+  if (fbState?.loading || fbState?.result || fbState?.error) kids.push(feedbackPanel());
+  if (revealed) {
+    kids.push(el("div", { class: "panel" }, el("h3", { text: "Key points" }), el("ul", { class: "kp" }, b.a.map(x => el("li", { text: x }))), b.code ? el("pre", { class: "code", text: b.code }) : null));
+    kids.push(el("div", { class: "panel" }, el("h3", { text: "How did you do?" }), el("div", { class: "grades" }, GRADES.map((g, i) => el("button", { class: "grade " + g.c, type: "button", onclick: () => doGrade(i) }, el("b", { text: g.k }), el("span", { text: "next in " + fmtDays(nextFor(b.id, i).days) }), el("kbd", { text: String(i + 1) }))))));
+  }
+  host.replaceChildren(el("article", { class: "card", "aria-label": "Practice card" }, kids));
+  samplePromise.then(s => { if (!s) disableAI(); });
+}
+function doGrade(i) { if (!current) return; grade(current.id, i); const id = current.id; current = pickNext(id); revealed = false; fbState = null; renderPractice(); window.scrollTo({ top: 0 }); }
+function feedbackPanel() {
+  const p = el("div", { class: "fb", "aria-live": "polite" });
+  if (fbState.loading) { p.append(el("div", { class: "muted", text: "Claude is reading your answer…" }), el("div", {}, el("button", { class: "btn small", type: "button", onclick: () => fbCtl?.abort() }, "Stop"))); return p; }
+  if (fbState.error) { p.append(el("div", { class: "err", text: fbState.error })); return p; }
+  const r = fbState.result; const sc = clamp5(r.score);
+  p.append(el("div", { class: "score" }, el("span", { class: "num", text: sc + "/5" }), pips(sc), el("span", { text: String(r.verdict || "") })));
+  const ok = arr(r.covered), miss = arr(r.missing);
+  if (ok.length || miss.length) p.append(el("div", { class: "cols" }, el("div", { class: "ok" }, el("h4", { text: "You covered" }), el("ul", {}, (ok.length ? ok : ["Nothing substantial yet"]).map(x => el("li", { text: x })))), el("div", { class: "miss" }, el("h4", { text: "Missing or off" }), el("ul", {}, (miss.length ? miss : ["No major gaps"]).map(x => el("li", { text: x }))))));
+  if (r.better_answer) p.append(el("div", {}, el("h4", { style: "margin:0 0 4px;font-size:.82rem", text: "A stronger answer" }), el("p", { style: "margin:0;max-width:75ch", text: String(r.better_answer) })));
+  if (r.follow_up) p.append(el("div", {}, el("span", { class: "muted", text: "Likely follow-up: " }), el("mark", { text: String(r.follow_up) })));
+  return p;
+}
+async function getFeedback(answer) {
+  answer = (answer || "").trim();
+  if (!answer) { fbState = { ...(fbState || {}), error: "Write or dictate an answer first, then ask for feedback.", result: null, loading: false }; renderPractice(); return; }
+  const sample = await samplePromise; if (!sample) { disableAI(); return; }
+  const b = current; fbCtl?.abort(); fbCtl = new AbortController();
+  fbState = { draft: answer, loading: true }; renderPractice();
+  const prompt = `You are a senior interviewer for data science and machine learning roles, grading one answer from a candidate targeting a ${state.prefs.level} role.
+
+Topic: ${TOPICS[b.t]}
+Question: ${b.q}
+
+Reference key points (an answer need not match the wording, but should cover the substance):
+${b.a.map(x => "- " + x).join("\n")}
+${b.code ? "\nReference solution:\n" + b.code + "\n" : ""}
+Candidate's answer:
+"""
+${answer.slice(0, 8000)}
+"""
+
+Grade like a real hiring-bar interviewer: credit correct ideas expressed differently, penalize errors and hand-waving. 5 = strong hire answer, 3 = acceptable but shallow, 1 = wrong or empty.
+Reply with only a JSON object in this shape:
+{"score": 1-5 integer, "verdict": "one short sentence", "covered": ["key ideas they got right"], "missing": ["important gaps or mistakes, specific"], "better_answer": "a concise 3-5 sentence answer as you'd say it in the interview", "follow_up": "the follow-up question an interviewer would most likely ask next"}`;
+  try {
+    const r = await sample.json(prompt, { signal: fbCtl.signal });
+    if (current !== b) return;
+    fbState = { draft: answer, result: r && typeof r === "object" ? r : { score: 0, verdict: "No feedback returned." } };
+  } catch (e) {
+    if (current !== b) return;
+    fbState = e && e.code === "cancelled" ? { draft: answer } : { draft: answer, error: aiError(e) };
+  }
+  renderPractice();
+}
+document.addEventListener("keydown", e => {
+  if (location.hash && location.hash !== "#practice") return;
+  if (e.target.closest("textarea,input,select,button")) return;
+  if (!current) return;
+  if (e.key === " " && !revealed) { e.preventDefault(); revealed = true; renderPractice(); }
+  else if (revealed && ["1", "2", "3", "4"].includes(e.key)) doGrade(Number(e.key) - 1);
+});
+
+/* ============ mock interview ============ */
+const ROUNDS = { mixed: { name: "mixed technical screen", t: ["stats", "ml", "sql", "product", "dl"] }, stats: { name: "statistics and probability", t: ["stats"] }, ml: { name: "machine learning theory deep dive", t: ["ml"] }, dl: { name: "deep learning and LLMs", t: ["dl"] }, coding: { name: "SQL and Python live coding", t: ["sql", "py"] }, product: { name: "product sense and A/B testing", t: ["product"] }, sysd: { name: "ML system design", t: ["sysd"] }, behav: { name: "behavioral", t: ["behav"] } };
+let iv = { turns: [], setup: null, ctl: null, busy: false, started: false };
+const ivLog = $("#ivLog");
+function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
+function buildRules(s) {
+  const r = ROUNDS[s.round]; const pool = shuffle(BANK.filter(b => r.t.includes(b.t))).slice(0, 10);
+  return `You are role-playing a realistic interviewer for a ${s.role} position at the ${s.level} level. This is a ${r.name} round.
+
+How to run the interview:
+- Open with one or two sentences of greeting and the format, then ask your first question.
+- Ask exactly ONE question per message. Keep messages short and spoken in tone, like a real interviewer.
+- Ask ${s.n} main questions in total, pitched to the level. Label each like "Question 2 of ${s.n}:". You may adapt questions from the pool below or ask your own realistic ones; prefer realistic scenarios over textbook definitions for mid-level and above.
+- After each answer, either ask a probing follow-up (when the answer is vague, incorrect, or skips tradeoffs or edge cases) or move on. At most two follow-ups per main question.
+- Do NOT teach, grade, hint, or reveal answers during the interview. Brief neutral acknowledgements are fine.
+- For SQL or coding questions, state the table schema or input precisely; the candidate writes code as plain text.
+- For case and system design questions, let the candidate drive. Answer clarifying questions with reasonable specifics you invent.
+- If the candidate says they don't know, acknowledge it and move on.
+- After the final question and its follow-ups, thank the candidate and tell them to press "End & score" for feedback. Ask nothing further.
+${s.jd ? "\nThe candidate gave this job description or focus. Tailor questions to it:\n\"\"\"\n" + s.jd.slice(0, 4000) + "\n\"\"\"\n" : ""}
+Question pool:
+${pool.map(b => "- " + b.q).join("\n")}`;
+}
+function addMsg(role, text) {
+  $("#ivEmpty")?.remove();
+  const m = el("div", { class: "msg " + (role === "assistant" ? "ai" : "me") });
+  const body = el("div"); body.innerHTML = md(text);
+  m.append(el("span", { class: "who", text: role === "assistant" ? "Interviewer" : "You" }), body);
+  ivLog.append(m); ivLog.scrollTop = ivLog.scrollHeight; return body;
+}
+function setBusy(b) { iv.busy = b; $("#ivSend").disabled = b; $("#ivEnd").disabled = b || iv.turns.filter(t => t.role === "user").length < 2; $("#ivStop").hidden = !b; $("#ivStart").disabled = b || aiOff; }
+async function ask() {
+  const sample = await samplePromise; if (!sample) { disableAI(); return; }
+  iv.ctl = new AbortController(); setBusy(true); $("#ivErr").textContent = "";
+  const body = addMsg("assistant", ""); body.textContent = "Thinking…"; body.classList.add("muted");
+  try {
+    const { text } = await sample(iv.turns, { cache: false, signal: iv.ctl.signal, effort: "low", onText: ({ text }) => { body.classList.remove("muted"); body.innerHTML = md(text); ivLog.scrollTop = ivLog.scrollHeight; } });
+    body.classList.remove("muted"); body.innerHTML = md(text);
+    iv.turns.push({ role: "assistant", content: text });
+  } catch (e) {
+    if (e && e.text) { body.classList.remove("muted"); body.innerHTML = md(e.text); iv.turns.push({ role: "assistant", content: e.text }); }
+    else body.closest(".msg").remove();
+    if (!(e && e.code === "cancelled")) $("#ivErr").textContent = aiError(e);
+  } finally { setBusy(false); $("#ivInput").focus(); }
+}
+$("#ivSetup").addEventListener("submit", e => {
+  e.preventDefault(); if (iv.busy || aiOff) return;
+  const s = { role: $("#ivRole").value, round: $("#ivRound").value, level: $("#ivLevel").value, n: Number($("#ivN").value), jd: $("#ivJd").value.trim() };
+  iv = { turns: [{ role: "user", content: buildRules(s) + "\n\nI'm ready. Please begin the interview." }], setup: s, ctl: null, busy: false, started: true };
+  ivLog.replaceChildren(); $("#ivScore").replaceChildren(); $("#ivComposer").hidden = false; $("#ivStart").textContent = "Restart with these settings";
+  ask();
+});
+function send() {
+  const box = $("#ivInput"); const v = box.value.trim(); if (!v || iv.busy || !iv.started) return;
+  if (listening) dict?.stop().catch(() => {});
+  iv.turns.push({ role: "user", content: v }); addMsg("user", v); box.value = "";
+  if (iv.turns.length > 60) iv.turns.splice(1, 2);
+  ask();
+}
+$("#ivSend").addEventListener("click", send);
+$("#ivInput").addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) { e.preventDefault(); send(); } });
+$("#ivStop").addEventListener("click", () => iv.ctl?.abort());
+wireMic($("#ivMic"), $("#ivInput"), $("#ivPartial"));
+$("#ivEnd").addEventListener("click", async () => {
+  if (iv.busy) return; const sample = await samplePromise; if (!sample) return;
+  const s = iv.setup; const transcript = iv.turns.slice(1).map(t => (t.role === "assistant" ? "INTERVIEWER: " : "CANDIDATE: ") + t.content).join("\n\n");
+  iv.ctl = new AbortController(); setBusy(true); $("#ivErr").textContent = "";
+  const host = $("#ivScore"); host.replaceChildren(el("div", { class: "scorecard" }, el("div", { class: "muted", text: "Writing your scorecard… this can take up to a minute." })));
+  const prompt = `You are a hiring committee member reviewing a mock interview for a ${s.role} role at the ${s.level} level (${ROUNDS[s.round].name} round). Evaluate the CANDIDATE only, honestly and specifically, as a real interviewer would.
+
+Transcript:
+"""
+${transcript.slice(-60000)}
+"""
+
+Reply with only a JSON object in this shape:
+{"overall": 1-5 integer, "hire_signal": one of "Strong no hire","No hire","Lean no hire","Lean hire","Hire","Strong hire", "summary": "2-3 sentences", "dimensions": [{"name": "Technical accuracy", "score": 1-5, "note": "one sentence"}, {"name": "Depth & tradeoffs", ...}, {"name": "Structure & problem solving", ...}, {"name": "Communication", ...}], "per_question": [{"question": "short paraphrase", "score": 1-5, "note": "what was strong or missing"}], "strengths": ["specific"], "improve": ["specific, actionable"], "study_next": ["concrete topics to review"]}`;
+  try {
+    const r = await sample.json(prompt, { signal: iv.ctl.signal });
+    renderScore(r, s);
+    state.sessions.unshift({ ts: Date.now(), role: s.role, round: s.round, level: s.level, overall: clamp5(r.overall), hire: String(r.hire_signal || ""), summary: String(r.summary || ""), study: arr(r.study_next).slice(0, 6) });
+    state.sessions = state.sessions.slice(0, 25); save();
+  } catch (e) {
+    host.replaceChildren(e && e.code === "cancelled" ? "" : el("div", { class: "scorecard" }, el("div", { class: "err", text: aiError(e) })));
+  } finally { setBusy(false); }
+});
+function sigClass(h) { h = String(h).toLowerCase(); return h.includes("no") ? (h.includes("lean") ? "sig-mid" : "sig-neg") : h.includes("lean") ? "sig-mid" : "sig-pos"; }
+function renderScore(r, s) {
+  const o = clamp5(r.overall);
+  const card = el("div", { class: "scorecard" },
+    el("div", { class: "sc-top" }, el("div", { class: "big" }, String(o), el("small", { text: "/5" })), el("div", { style: "display:grid;gap:6px" }, el("span", { class: "signal " + sigClass(r.hire_signal), text: String(r.hire_signal || "") }), el("span", { class: "muted", text: s.role + " · " + ROUNDS[s.round].name + " · " + s.level }))),
+    r.summary ? el("p", { style: "margin:0;max-width:75ch", text: String(r.summary) }) : null,
+    el("div", { class: "dims" }, (Array.isArray(r.dimensions) ? r.dimensions : []).map(d => el("div", { class: "dim" }, el("div", { class: "r" }, el("span", { text: String(d.name || "") }), pips(clamp5(d.score))), el("p", { text: String(d.note || "") })))),
+    Array.isArray(r.per_question) && r.per_question.length ? el("div", {}, el("h4", { style: "margin:0 0 8px", text: "Question by question" }), el("div", { class: "pq" }, r.per_question.map(q => el("div", {}, el("b", { text: clamp5(q.score) + "/5" }), el("span", {}, el("strong", { text: String(q.question || "") }), " " + String(q.note || "")))))) : null,
+    el("div", { class: "cols" }, el("div", { class: "ok" }, el("h4", { text: "Strengths" }), el("ul", {}, arr(r.strengths).map(x => el("li", { text: x })))), el("div", { class: "miss" }, el("h4", { text: "To improve" }), el("ul", {}, arr(r.improve).map(x => el("li", { text: x }))))),
+    arr(r.study_next).length ? el("div", { class: "row" }, el("span", { class: "muted", text: "Study next:" }), arr(r.study_next).map(x => el("mark", { text: x }))) : null
+  );
+  $("#ivScore").replaceChildren(card); card.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+/* ============ progress ============ */
+function streak() { let n = 0; const d = new Date(); if (!state.log[today()]) d.setDate(d.getDate() - 1); while (state.log[d.toISOString().slice(0, 10)]) { n++; d.setDate(d.getDate() - 1); } return n; }
+function renderProgress() {
+  const cards = Object.values(state.cards); const reviews = cards.reduce((s, c) => s + (c.seen || 0), 0);
+  const mastered = cards.filter(c => c.box >= 4).length; const due = cards.filter(c => c.due <= Date.now()).length;
+  const avg = state.sessions.length ? (state.sessions.reduce((s, x) => s + x.overall, 0) / state.sessions.length).toFixed(1) : "–";
+  const tiles = [[reviews, "Cards reviewed"], [mastered + " / " + BANK.length, "Cards mastered"], [due, "Due now"], [streak() + (streak() === 1 ? " day" : " days"), "Practice streak"], [avg, "Avg mock score (of 5)"]];
+  $("#tiles").replaceChildren(...tiles.map(([v, l]) => el("div", { class: "tile" }, el("div", { class: "v", text: String(v) }), el("div", { class: "l", text: l }))));
+  $("#mastery").replaceChildren(...Object.entries(TOPICS).map(([k, name]) => {
+    const qs = BANK.filter(b => b.t === k); const m = qs.filter(b => (state.cards[b.id]?.box || 0) >= 4).length; const s = qs.filter(b => state.cards[b.id] && state.cards[b.id].box < 4).length;
+    return el("div", { class: "mrow" }, el("span", { text: name }), el("div", { class: "mbar", role: "img", "aria-label": name + ": " + m + " mastered, " + s + " learning, of " + qs.length }, el("div", { class: "m", style: "width:" + (m / qs.length * 100) + "%" }), el("div", { class: "s", style: "width:" + (s / qs.length * 100) + "%" })), el("span", { class: "n", text: m + "/" + qs.length }));
+  }));
+  const h = $("#hist");
+  if (!state.sessions.length) h.replaceChildren(el("p", { class: "muted", style: "margin:0" }, "No mock interviews yet. ", el("a", { href: "#interview", text: "Run your first one" }), " and your scorecards will collect here."));
+  else h.replaceChildren(...state.sessions.map(x => el("div", { class: "hrow" }, el("span", { class: "d", text: new Date(x.ts).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" }) }), el("div", { class: "t" }, el("strong", { text: (ROUNDS[x.round]?.name || x.round).replace(/^./, c => c.toUpperCase()) + " · " + x.role }), el("div", { text: x.hire + (x.study?.length ? " · Study: " + x.study.join(", ") : "") })), el("span", { class: "s", text: x.overall + "/5" }))));
+  resetIdle();
+}
+function resetIdle() { $("#resetBox").replaceChildren(el("button", { class: "btn small", id: "resetBtn", type: "button", onclick: resetAsk }, "Erase my progress…")); }
+function resetAsk() { $("#resetBox").replaceChildren(el("span", { text: "Erase all card progress and interview history? This can't be undone." }), el("button", { class: "btn small", type: "button", style: "border-color:var(--bad);color:var(--bad)", onclick: () => { const p = state.prefs; state = blank(); state.prefs = p; save(); current = null; renderAll(); } }, "Erase"), el("button", { class: "btn small", type: "button", onclick: resetIdle }, "Cancel")); }
+
+/* ============ library ============ */
+const libT = $("#libT"); libT.append(el("option", { value: "", text: "All topics" }), ...Object.entries(TOPICS).map(([k, n]) => el("option", { value: k, text: n })));
+function renderLibrary() {
+  const q = $("#libQ").value.trim().toLowerCase(); const t = libT.value;
+  const items = BANK.filter(b => (!t || b.t === t) && (!q || (b.q + " " + b.a.join(" ") + " " + (b.code || "")).toLowerCase().includes(q)));
+  $("#libCount").textContent = items.length + " of " + BANK.length + " questions";
+  $("#lib").replaceChildren(...items.map(b => el("details", { class: "item" },
+    el("summary", {}, el("span", { class: "tag", text: TOPICS[b.t] }), el("span", { class: "qq", text: b.q }), el("span", { class: "st", text: boxLabel(b.id) })),
+    el("div", { class: "body" }, el("ul", { class: "kp" }, b.a.map(x => el("li", { text: x }))), b.code ? el("pre", { class: "code", text: b.code }) : null,
+      el("div", {}, el("button", { class: "btn small", type: "button", onclick: () => { if (!state.prefs.topics.includes(b.t)) { state.prefs.topics.push(b.t); save(); } current = b; revealed = false; fbState = null; location.hash = "#practice"; } }, "Practice this card"))))));
+}
+$("#libQ").addEventListener("input", renderLibrary); libT.addEventListener("change", renderLibrary);
+
+/* ============ routing ============ */
+const VIEWS = ["practice", "interview", "progress", "library"];
+function route() {
+  const v = VIEWS.includes(location.hash.slice(1)) ? location.hash.slice(1) : "practice";
+  VIEWS.forEach(x => $("#v-" + x).hidden = x !== v);
+  document.querySelectorAll("nav a").forEach(a => a.dataset.v === v ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
+  if (v === "practice") renderPractice(); else if (v === "progress") renderProgress(); else if (v === "library") renderLibrary();
+}
+function renderAll() { route(); }
+window.addEventListener("hashchange", route);
+setBusy(false);
+route();
+initCloud();
+</script>
