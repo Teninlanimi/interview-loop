@@ -5,6 +5,7 @@ Run with:  streamlit run app.py
 
 from __future__ import annotations
 
+import json
 import os
 import time
 from datetime import datetime
@@ -27,8 +28,13 @@ def load_bank():
 TOPICS, BANK, BY_ID = load_bank()
 ss = st.session_state
 
+# "file" (default): one progress.json on disk, for running on your own machine.
+# "session": each visitor's progress lives in their browser session only. Use this
+# when hosting publicly (e.g. Streamlit Community Cloud) so visitors don't share a file.
+SESSION_MODE = os.environ.get("INTERVIEW_LOOP_PROGRESS", "file").lower() == "session"
+
 if "progress" not in ss:
-    ss.progress = core.Progress.load()
+    ss.progress = core.Progress() if SESSION_MODE else core.Progress.load()
 progress: core.Progress = ss.progress
 ss.setdefault("card_id", None)
 ss.setdefault("revealed", False)
@@ -37,7 +43,8 @@ ss.setdefault("iv", None)  # active mock interview
 
 
 def save() -> None:
-    progress.save()
+    if not SESSION_MODE:
+        ss.progress.save()
 
 
 def selected_topics() -> list[str]:
@@ -77,6 +84,8 @@ with st.sidebar:
         progress.level = level
         save()
     st.caption(f"Model: `{core.MODEL}`")
+    if SESSION_MODE:
+        st.caption("Your progress lasts until you close this tab. Download a backup from **Progress** to keep it.")
 
 
 def client():
@@ -313,12 +322,26 @@ def page_progress() -> None:
             if s.get("study"):
                 st.markdown("**Study next:** " + ", ".join(s["study"]))
 
+    st.subheader("Back up or restore")
+    st.download_button("Download my progress (.json)", data=progress.to_json(),
+                       file_name="interview-loop-progress.json", mime="application/json")
+    upload = st.file_uploader("Restore from a backup file", type="json")
+    if upload is not None and st.button("Restore this backup"):
+        try:
+            ss.progress = core.Progress.from_dict(json.loads(upload.getvalue().decode("utf-8")))
+        except (ValueError, UnicodeDecodeError) as e:
+            st.error(f"That file couldn't be restored: {e}")
+        else:
+            save()
+            ss.card_id = None
+            st.rerun()
+
     st.subheader("Reset")
     confirm = st.checkbox("I want to erase all card progress and interview history")
     if st.button("Erase my progress", disabled=not confirm):
         topics, lvl = progress.topics, progress.level
         ss.progress = core.Progress(topics=topics, level=lvl)
-        ss.progress.save()
+        save()
         ss.card_id = None
         st.rerun()
 

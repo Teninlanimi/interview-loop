@@ -118,23 +118,31 @@ class Progress:
 
     # -- persistence
     @classmethod
-    def load(cls, path: Path = DEFAULT_PROGRESS_PATH) -> "Progress":
-        try:
-            raw = json.loads(Path(path).read_text(encoding="utf-8"))
-        except (FileNotFoundError, json.JSONDecodeError):
-            return cls()
+    def from_dict(cls, raw: dict) -> "Progress":
+        if not isinstance(raw, dict) or not isinstance(raw.get("cards", {}), dict):
+            raise ValueError("Not an Interview Loop progress file")
         return cls(
             cards=raw.get("cards", {}),
-            sessions=raw.get("sessions", []),
-            log=raw.get("log", {}),
+            sessions=list(raw.get("sessions", [])),
+            log=dict(raw.get("log", {})),
             topics=raw.get("topics"),
             level=raw.get("level", "Mid-level"),
         )
 
+    @classmethod
+    def load(cls, path: Path = DEFAULT_PROGRESS_PATH) -> "Progress":
+        try:
+            return cls.from_dict(json.loads(Path(path).read_text(encoding="utf-8")))
+        except (FileNotFoundError, json.JSONDecodeError, ValueError):
+            return cls()
+
+    def to_json(self) -> str:
+        return json.dumps(self.__dict__, indent=1)
+
     def save(self, path: Path = DEFAULT_PROGRESS_PATH) -> None:
         path = Path(path)
         tmp = path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(self.__dict__, indent=1), encoding="utf-8")
+        tmp.write_text(self.to_json(), encoding="utf-8")
         tmp.replace(path)  # atomic on the same filesystem
 
     # -- reviews

@@ -39,6 +39,7 @@ It opens at http://localhost:8501.
 |---|---|---|
 | `INTERVIEW_LOOP_MODEL` | `claude-opus-5-5` | Claude model used for grading and interviews |
 | `INTERVIEW_LOOP_DATA` | `progress.json` next to `app.py` | Where progress is saved |
+| `INTERVIEW_LOOP_PROGRESS` | `file` | `session` keeps progress per browser session instead of in a file (for public hosting) |
 
 Requests turn on the API's server-side refusal fallback (`fallbacks: "default"`), so if the main model declines a request, the API retries it on a fallback model.
 
@@ -75,4 +76,13 @@ The HTML version keeps its own copy of the questions in the `RAW` array inside `
 
 ## Hosting
 
-To host the Python app, deploy it to [Streamlit Community Cloud](https://streamlit.io/cloud) and add `ANTHROPIC_API_KEY` under the app's Secrets. Progress is a local JSON file, which isn't kept across redeploys there and is shared by everyone using the app. For a multi-user hosted version, move storage to a database.
+To host the Python app on [Streamlit Community Cloud](https://share.streamlit.io), deploy this repo with `app.py` as the main file. Then add the following under the app's **Settings → Secrets**:
+
+```toml
+INTERVIEW_LOOP_PROGRESS = "session"   # each visitor keeps their own progress in their browser session
+# ANTHROPIC_API_KEY = "sk-ant-..."    # optional: if set, every visitor's Claude usage is billed to you
+```
+
+In `session` mode, progress is never written to the server, so visitors don't share or overwrite each other's progress. Visitors can download a backup from the **Progress** page and restore it later. If you leave `ANTHROPIC_API_KEY` out, visitors paste their own key in the sidebar.
+
+For persistent, multi-user progress on a hosted app, move storage to a database.
