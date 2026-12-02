@@ -1,0 +1,1103 @@
+{
+  "topics": {
+    "stats": "Stats & Probability",
+    "ml": "ML Theory",
+    "dl": "Deep Learning & LLMs",
+    "sql": "SQL",
+    "py": "Python & Coding",
+    "product": "Product & Experiments",
+    "sysd": "ML System Design",
+    "behav": "Behavioral"
+  },
+  "questions": [
+    {
+      "id": "stats-1",
+      "topic": "stats",
+      "difficulty": 1,
+      "question": "Explain a p-value to a product manager with no stats background.",
+      "key_points": [
+        "Assume the change did nothing (the null hypothesis). The p-value is how often we'd see a difference at least this large from random noise alone.",
+        "Small p (e.g. < 0.05) means noise alone rarely produces this, so we doubt 'no effect'.",
+        "It is NOT the probability the null is true, and NOT the size or importance of the effect.",
+        "Pair it with the effect size and a confidence interval so the PM can judge business impact."
+      ]
+    },
+    {
+      "id": "stats-2",
+      "topic": "stats",
+      "difficulty": 1,
+      "question": "What are Type I and Type II errors? How does statistical power relate to them?",
+      "key_points": [
+        "Type I (false positive, α): rejecting a true null, e.g. shipping a feature that does nothing.",
+        "Type II (false negative, β): failing to reject a false null, e.g. missing a real win.",
+        "Power = 1 − β: the chance of detecting an effect of a given size when it exists. 80% is the usual target.",
+        "Power rises with sample size, effect size, and α, and falls with variance. Lowering α trades fewer false positives for more false negatives."
+      ]
+    },
+    {
+      "id": "stats-3",
+      "topic": "stats",
+      "difficulty": 1,
+      "question": "State the Central Limit Theorem and explain why it matters in practice.",
+      "key_points": [
+        "The mean of n i.i.d. samples with finite variance is approximately normal for large n, whatever the underlying distribution.",
+        "The standard error of the mean is σ/√n.",
+        "It justifies z/t-tests and normal confidence intervals for averages (conversion rates, revenue per user) even when the raw data are skewed.",
+        "Caveats: heavy tails (revenue) converge slowly; dependent samples break it."
+      ]
+    },
+    {
+      "id": "stats-4",
+      "topic": "stats",
+      "difficulty": 2,
+      "question": "A disease affects 1% of people. A test has 99% sensitivity and 95% specificity. If someone tests positive, what's the chance they have the disease?",
+      "key_points": [
+        "Bayes: P(D|+) = P(+|D)P(D) / P(+).",
+        "P(+) = 0.99·0.01 + 0.05·0.99 = 0.0099 + 0.0495 = 0.0594.",
+        "P(D|+) = 0.0099 / 0.0594 ≈ 16.7%.",
+        "Insight: with a low base rate, most positives are false positives. Talk through it with 10,000 people if you blank on the formula."
+      ]
+    },
+    {
+      "id": "stats-5",
+      "topic": "stats",
+      "difficulty": 1,
+      "question": "How do you correctly interpret a 95% confidence interval?",
+      "key_points": [
+        "If we repeated the experiment many times, 95% of intervals built this way would contain the true parameter.",
+        "It does not mean a 95% probability that the true value is in THIS interval (that's a Bayesian credible interval).",
+        "Width shows precision: wider means more uncertainty. Shrinks with √n.",
+        "If a CI for a difference excludes 0, the result is significant at α = 0.05."
+      ]
+    },
+    {
+      "id": "stats-6",
+      "topic": "stats",
+      "difficulty": 2,
+      "question": "When would you use a t-test, a z-test, a chi-square test, or a Mann-Whitney U test?",
+      "key_points": [
+        "z-test: proportions or means with large samples or known variance (most A/B conversion tests).",
+        "t-test: comparing means with unknown variance, especially small samples. Welch's t-test when variances differ.",
+        "Chi-square: association between categorical variables or comparing proportions across several groups.",
+        "Mann-Whitney U: non-parametric comparison of distributions when data are skewed or ordinal and normality is doubtful."
+      ]
+    },
+    {
+      "id": "stats-7",
+      "topic": "stats",
+      "difficulty": 2,
+      "question": "What is the expected number of fair coin flips until you get two heads in a row?",
+      "key_points": [
+        "Use states. E0 = expected flips from scratch, E1 = after one head.",
+        "E0 = 1 + ½E1 + ½E0 and E1 = 1 + ½·0 + ½E0.",
+        "Solving gives E0 = 6.",
+        "Interviewers care about the state-machine setup more than the number. Say it out loud."
+      ]
+    },
+    {
+      "id": "stats-8",
+      "topic": "stats",
+      "difficulty": 2,
+      "question": "What is Simpson's paradox? Give an example from product analytics.",
+      "key_points": [
+        "A trend in every subgroup reverses or vanishes when groups are combined, because a confounder changes group mix.",
+        "Example: new checkout converts better on both mobile and desktop, but worse overall because more of its traffic is lower-converting mobile.",
+        "Fix: stratify by the confounder, randomize properly, compare within segments.",
+        "Shows why aggregated metrics need a check for mix shift."
+      ]
+    },
+    {
+      "id": "stats-9",
+      "topic": "stats",
+      "difficulty": 3,
+      "question": "Explain the difference between MLE and MAP estimation.",
+      "key_points": [
+        "MLE picks parameters maximizing the likelihood P(data | θ).",
+        "MAP maximizes the posterior P(θ | data) ∝ P(data | θ)·P(θ), so it adds a prior.",
+        "A Gaussian prior on weights gives L2 regularization; a Laplace prior gives L1.",
+        "With lots of data, MAP converges to MLE; with little data the prior matters a lot."
+      ]
+    },
+    {
+      "id": "stats-10",
+      "topic": "stats",
+      "difficulty": 2,
+      "question": "Correlation is not causation. How could you establish a causal effect without running an experiment?",
+      "key_points": [
+        "Name the confounders, then pick a quasi-experimental design.",
+        "Difference-in-differences: compare change over time against a control group (needs parallel trends).",
+        "Regression discontinuity: exploit a threshold cutoff. Instrumental variables: a variable that moves treatment but affects outcome only through it.",
+        "Also propensity score matching or weighting, and synthetic control. State the assumptions each method needs."
+      ]
+    },
+    {
+      "id": "stats-11",
+      "topic": "stats",
+      "difficulty": 2,
+      "question": "You test 20 metrics in one A/B test and 1 is significant at p < 0.05. What do you conclude?",
+      "key_points": [
+        "With 20 independent tests you'd expect about 1 false positive by chance (1 − 0.95^20 ≈ 64% chance of at least one).",
+        "Correct for multiple comparisons: Bonferroni (α/m, conservative) or Benjamini-Hochberg to control the false discovery rate.",
+        "Pre-register one primary metric. Treat the others as secondary or exploratory.",
+        "Re-test the surprising metric in a follow-up experiment before acting."
+      ]
+    },
+    {
+      "id": "stats-12",
+      "topic": "stats",
+      "difficulty": 3,
+      "question": "How do you calculate the sample size needed for an A/B test?",
+      "key_points": [
+        "Inputs: baseline rate or variance, minimum detectable effect (MDE), α (0.05), power (0.8).",
+        "Rule of thumb for two arms: n per arm ≈ 16σ²/δ². For proportions, σ² = p(1−p).",
+        "Example: p = 10%, MDE = 1pp absolute → 16·0.09/0.0001 = 14,400 per arm.",
+        "Then turn n into a duration from daily traffic, and run whole weeks to cover weekly seasonality."
+      ]
+    },
+    {
+      "id": "stats-13",
+      "topic": "stats",
+      "difficulty": 1,
+      "question": "Which distribution would you use to model the number of website visits per minute, and why?",
+      "key_points": [
+        "Poisson: counts of independent events in a fixed interval with a constant rate λ. Mean = variance = λ.",
+        "If the variance is much larger than the mean (overdispersion, common in real traffic), use a negative binomial.",
+        "Time between arrivals is exponential.",
+        "Binomial is for a fixed number of trials with success probability p; Poisson approximates it when n is large and p small."
+      ]
+    },
+    {
+      "id": "stats-14",
+      "topic": "stats",
+      "difficulty": 2,
+      "question": "You roll two fair dice. Given that at least one shows a 6, what's the probability the sum is 7?",
+      "key_points": [
+        "Outcomes with at least one 6: 11 (6 + 6 − 1 for double counting (6,6)).",
+        "Of those, sum = 7: (1,6) and (6,1) → 2.",
+        "Answer: 2/11.",
+        "Common trap: answering 1/6. Enumerate the conditioned sample space."
+      ]
+    },
+    {
+      "id": "stats-15",
+      "topic": "stats",
+      "difficulty": 2,
+      "question": "What is bootstrapping and when would you use it?",
+      "key_points": [
+        "Resample the data with replacement many times, compute the statistic each time, and use that distribution for standard errors or CIs.",
+        "Useful when there's no closed form: medians, ratios, percentiles, revenue per user with heavy tails.",
+        "Assumes the sample represents the population and observations are independent. Use a block bootstrap for time series.",
+        "Percentile or BCa intervals are the usual ways to read off a CI."
+      ]
+    },
+    {
+      "id": "ml-1",
+      "topic": "ml",
+      "difficulty": 1,
+      "question": "Explain the bias-variance tradeoff.",
+      "key_points": [
+        "Expected error = bias² + variance + irreducible noise.",
+        "High bias: model too simple, underfits (high train and test error).",
+        "High variance: model too flexible, overfits (low train error, high test error).",
+        "Levers: model complexity, regularization, more data, ensembling (bagging cuts variance, boosting cuts bias)."
+      ]
+    },
+    {
+      "id": "ml-2",
+      "topic": "ml",
+      "difficulty": 1,
+      "question": "What's the difference between L1 and L2 regularization?",
+      "key_points": [
+        "L1 (Lasso) adds λΣ|w|. It drives some weights exactly to zero, so it does feature selection.",
+        "L2 (Ridge) adds λΣw². It shrinks all weights smoothly and handles correlated features better.",
+        "Geometry: the L1 constraint is a diamond whose corners sit on the axes, which produces sparse solutions.",
+        "Elastic Net mixes both. Bayesian view: L1 is a Laplace prior, L2 a Gaussian prior."
+      ]
+    },
+    {
+      "id": "ml-3",
+      "topic": "ml",
+      "difficulty": 1,
+      "question": "Define precision and recall. When would you optimize for one over the other?",
+      "key_points": [
+        "Precision = TP/(TP+FP): of the items flagged, how many are right.",
+        "Recall = TP/(TP+FN): of the real positives, how many we caught.",
+        "Favor recall when misses are costly (cancer screening, fraud). Favor precision when false alarms are costly (spam filter hiding real email, auto-banning users).",
+        "F1 is their harmonic mean. In practice, pick the decision threshold from the business cost of each error type."
+      ]
+    },
+    {
+      "id": "ml-4",
+      "topic": "ml",
+      "difficulty": 2,
+      "question": "For a heavily imbalanced dataset (0.5% positives), would you report ROC-AUC or PR-AUC?",
+      "key_points": [
+        "ROC-AUC can look great on imbalanced data because the false positive rate has a huge negative class in its denominator.",
+        "PR-AUC focuses on the positive class and shows the precision cost of finding positives. Prefer it here.",
+        "Baseline PR-AUC equals the positive rate (0.005), so compare against that.",
+        "Also report precision/recall at the operating threshold you'd actually use."
+      ]
+    },
+    {
+      "id": "ml-5",
+      "topic": "ml",
+      "difficulty": 2,
+      "question": "How do you handle class imbalance?",
+      "key_points": [
+        "First pick the right metric (PR-AUC, recall at a fixed precision) instead of accuracy.",
+        "Resampling: undersample the majority, oversample the minority, or SMOTE (fit it inside CV folds only to avoid leakage).",
+        "Class weights or a cost-sensitive loss. Focal loss for deep models.",
+        "Tune the decision threshold. If you resample, recalibrate the probabilities afterwards. Get more positive labels if you can."
+      ]
+    },
+    {
+      "id": "ml-6",
+      "topic": "ml",
+      "difficulty": 2,
+      "question": "Compare random forests and gradient boosted trees.",
+      "key_points": [
+        "Random forest: deep trees trained in parallel on bootstrap samples with random feature subsets, then averaged. Cuts variance and is hard to overfit.",
+        "Gradient boosting: shallow trees trained one after another, each fitting the residuals (gradients) of the ensemble so far. Cuts bias.",
+        "Boosting usually wins on tabular accuracy but needs tuning (learning rate, depth, n_estimators, early stopping) and can overfit noise.",
+        "RF is a strong low-effort baseline. XGBoost, LightGBM, and CatBoost are the standard boosting libraries."
+      ]
+    },
+    {
+      "id": "ml-7",
+      "topic": "ml",
+      "difficulty": 3,
+      "question": "Walk me through how gradient boosting actually works.",
+      "key_points": [
+        "Start from a constant prediction (e.g. the log-odds of the mean).",
+        "Each round: compute the negative gradient of the loss for each sample (residuals for MSE), fit a small tree to it, and add it scaled by the learning rate.",
+        "XGBoost uses second-order (Hessian) information and regularizes leaf weights and tree size. LightGBM grows trees leaf-wise with histogram binning for speed.",
+        "A small learning rate with many trees plus early stopping on a validation set gives the best generalization."
+      ]
+    },
+    {
+      "id": "ml-8",
+      "topic": "ml",
+      "difficulty": 1,
+      "question": "What is k-fold cross-validation, and how does it change for time series data?",
+      "key_points": [
+        "Split the data into k folds, train on k−1 and validate on the held-out fold, rotate, and average. Gives a lower-variance estimate than one split.",
+        "Use stratified k-fold for classification to keep class ratios.",
+        "For time series, never shuffle. Use forward-chaining (expanding or rolling window): train on the past, validate on the future.",
+        "Group k-fold when rows from the same user must not appear in both train and validation."
+      ]
+    },
+    {
+      "id": "ml-9",
+      "topic": "ml",
+      "difficulty": 2,
+      "question": "What is data leakage? Give three examples.",
+      "key_points": [
+        "Information that won't be available at prediction time gets into training, so offline metrics are inflated.",
+        "Target leakage: using 'refund_issued' to predict fraud, or features computed after the event.",
+        "Train-test contamination: scaling or imputing on the full dataset before splitting, or oversampling before CV.",
+        "Temporal and group leakage: random splits on time series, or the same user in train and test. Suspiciously high AUC is the warning sign."
+      ]
+    },
+    {
+      "id": "ml-10",
+      "topic": "ml",
+      "difficulty": 1,
+      "question": "What are the assumptions of linear regression?",
+      "key_points": [
+        "Linearity between the features and the target.",
+        "Independent errors (no autocorrelation).",
+        "Homoscedasticity: constant error variance.",
+        "Normally distributed errors (for inference), and no severe multicollinearity. Check residual plots, Q-Q plots, and VIF."
+      ]
+    },
+    {
+      "id": "ml-11",
+      "topic": "ml",
+      "difficulty": 2,
+      "question": "Why does logistic regression use log loss instead of mean squared error?",
+      "key_points": [
+        "The model outputs probabilities via the sigmoid. Log loss is the negative log-likelihood of a Bernoulli model, so minimizing it is MLE.",
+        "MSE with a sigmoid is non-convex and gives weak gradients when predictions are confidently wrong.",
+        "Log loss is convex in the weights, so there's a single global optimum.",
+        "It heavily penalizes confident wrong predictions, which encourages calibrated probabilities."
+      ]
+    },
+    {
+      "id": "ml-12",
+      "topic": "ml",
+      "difficulty": 1,
+      "question": "Which algorithms need feature scaling, and which don't?",
+      "key_points": [
+        "Need it: distance-based models (kNN, k-means, SVM with RBF kernel), PCA, and anything trained by gradient descent or regularized (linear/logistic regression with L1/L2, neural nets).",
+        "Don't: tree-based models (decision trees, RF, boosting), because splits are invariant to monotonic transforms.",
+        "Standardization (z-score) vs min-max: standardize by default; min-max for bounded inputs such as pixels.",
+        "Fit the scaler on training data only."
+      ]
+    },
+    {
+      "id": "ml-13",
+      "topic": "ml",
+      "difficulty": 2,
+      "question": "How does k-means work? How do you choose k, and what are its limitations?",
+      "key_points": [
+        "Initialize k centroids (k-means++), assign each point to the nearest centroid, recompute centroids as means, repeat until stable.",
+        "Choose k with the elbow on inertia, silhouette score, gap statistic, or the business need.",
+        "Limits: assumes spherical, similar-size clusters; sensitive to scale, outliers, and initialization; needs k up front.",
+        "Alternatives: GMM (soft, elliptical clusters), DBSCAN/HDBSCAN (arbitrary shapes, finds noise)."
+      ]
+    },
+    {
+      "id": "ml-14",
+      "topic": "ml",
+      "difficulty": 2,
+      "question": "Explain PCA intuitively and mathematically.",
+      "key_points": [
+        "Find orthogonal directions of maximum variance and project the data onto the top few.",
+        "Mathematically: eigenvectors of the covariance matrix (or SVD of the centered data). Eigenvalues give the variance explained.",
+        "Standardize features first, or high-variance units dominate.",
+        "Uses: compression, visualization, denoising, removing collinearity. Downsides: components are hard to interpret and it only captures linear structure."
+      ]
+    },
+    {
+      "id": "ml-15",
+      "topic": "ml",
+      "difficulty": 1,
+      "question": "How do you handle missing data?",
+      "key_points": [
+        "First ask why it's missing: MCAR, MAR, or MNAR. Missingness can itself be a signal.",
+        "Simple: drop rows/columns (if few), or impute with mean/median/mode plus a 'was_missing' indicator.",
+        "Better: model-based imputation (KNN, iterative/MICE). Some models (XGBoost, LightGBM) handle NaN natively.",
+        "Fit imputers on training data only, and check that imputation doesn't distort distributions."
+      ]
+    },
+    {
+      "id": "ml-16",
+      "topic": "ml",
+      "difficulty": 2,
+      "question": "What is the curse of dimensionality?",
+      "key_points": [
+        "As dimensions grow, data becomes sparse and the volume to cover grows exponentially.",
+        "Distances concentrate: nearest and farthest neighbors become nearly equidistant, which breaks kNN and clustering.",
+        "More features need far more data to avoid overfitting.",
+        "Remedies: feature selection, regularization, PCA or embeddings, and domain-driven features."
+      ]
+    },
+    {
+      "id": "ml-17",
+      "topic": "ml",
+      "difficulty": 2,
+      "question": "How does a decision tree choose a split? Compare Gini impurity and entropy.",
+      "key_points": [
+        "Greedily pick the feature and threshold that most reduce impurity in the child nodes (weighted by size).",
+        "Gini = 1 − Σp². Entropy = −Σp·log p. Information gain is the drop in entropy.",
+        "They usually choose similar splits. Gini is slightly cheaper to compute. Regression trees use variance or MSE reduction.",
+        "Control overfitting with max depth, min samples per leaf, or cost-complexity pruning."
+      ]
+    },
+    {
+      "id": "ml-18",
+      "topic": "ml",
+      "difficulty": 3,
+      "question": "How would you explain an individual prediction from a gradient boosting model to a stakeholder?",
+      "key_points": [
+        "SHAP values: each feature's contribution moving the prediction from the base value, based on Shapley values. TreeSHAP makes it fast for trees.",
+        "Show a waterfall plot for one prediction and a beeswarm summary for global importance.",
+        "LIME is a local surrogate alternative but less stable.",
+        "Caveats: correlated features split credit; explanations describe the model, not causal effects in the world."
+      ]
+    },
+    {
+      "id": "ml-19",
+      "topic": "ml",
+      "difficulty": 3,
+      "question": "What is model calibration, and how do you fix a poorly calibrated classifier?",
+      "key_points": [
+        "Calibrated means predicted probabilities match observed frequencies: of cases scored 0.8, about 80% are positive.",
+        "Check with a reliability diagram, the Brier score, or expected calibration error.",
+        "Fix with Platt scaling (logistic on scores) or isotonic regression, fit on a held-out set.",
+        "Matters when probabilities drive decisions: pricing, expected value, risk thresholds. Boosting and resampled models are often miscalibrated."
+      ]
+    },
+    {
+      "id": "dl-1",
+      "topic": "dl",
+      "difficulty": 1,
+      "question": "Explain backpropagation in plain terms.",
+      "key_points": [
+        "A forward pass computes predictions and the loss.",
+        "The backward pass applies the chain rule layer by layer, from the output back, to get the gradient of the loss with respect to every weight.",
+        "It reuses intermediate results, so it costs about the same as the forward pass.",
+        "An optimizer (SGD, Adam) then steps the weights against the gradient."
+      ]
+    },
+    {
+      "id": "dl-2",
+      "topic": "dl",
+      "difficulty": 2,
+      "question": "What causes vanishing and exploding gradients, and how do you fix them?",
+      "key_points": [
+        "Repeatedly multiplying by small (or large) Jacobians through many layers shrinks (or blows up) gradients. Sigmoid and tanh saturation makes vanishing worse.",
+        "Fixes: ReLU-family activations, careful initialization (He/Xavier), and normalization (BatchNorm, LayerNorm).",
+        "Residual connections give gradients a direct path. LSTMs and GRUs gate information flow in RNNs.",
+        "Gradient clipping handles exploding gradients."
+      ]
+    },
+    {
+      "id": "dl-3",
+      "topic": "dl",
+      "difficulty": 2,
+      "question": "How do dropout and batch normalization work, and why do they help?",
+      "key_points": [
+        "Dropout randomly zeroes activations during training (rate p), which prevents co-adaptation and acts like an ensemble. Turned off at inference, with activations scaled to match.",
+        "BatchNorm normalizes activations per mini-batch, then applies a learned scale and shift. It stabilizes and speeds up training and allows higher learning rates.",
+        "BatchNorm uses running statistics at inference and struggles with small batches. Transformers use LayerNorm instead.",
+        "Both have a regularizing effect."
+      ]
+    },
+    {
+      "id": "dl-4",
+      "topic": "dl",
+      "difficulty": 2,
+      "question": "Explain self-attention in a Transformer. Why divide by √d_k?",
+      "key_points": [
+        "Each token is projected to a query, key, and value. Attention = softmax(QKᵀ/√d_k)·V, so each token takes a weighted mix of all tokens' values.",
+        "Multi-head attention runs several of these in parallel to capture different relationships.",
+        "Dividing by √d_k keeps dot products from growing with dimension. Large values would saturate the softmax and make gradients vanish.",
+        "Positional encodings add order information. Cost is O(n²) in sequence length."
+      ]
+    },
+    {
+      "id": "dl-5",
+      "topic": "dl",
+      "difficulty": 3,
+      "question": "Your RAG chatbot gives wrong answers even though the right document is in the knowledge base. How do you debug it?",
+      "key_points": [
+        "Separate retrieval from generation: check whether the right chunk shows up in the top-k (recall@k) for failing queries.",
+        "Retrieval fixes: chunk size and overlap, a better embedding model, hybrid search (BM25 + dense), metadata filters, query rewriting, and a cross-encoder reranker.",
+        "Generation fixes: prompt the model to answer only from context and cite sources; reduce noisy context; handle 'I don't know'.",
+        "Build a labeled eval set and track retrieval metrics plus answer faithfulness and correctness, so changes can be measured."
+      ]
+    },
+    {
+      "id": "dl-6",
+      "topic": "dl",
+      "difficulty": 2,
+      "question": "When would you use LoRA instead of full fine-tuning?",
+      "key_points": [
+        "LoRA freezes the base weights and learns low-rank update matrices (W + BA) in selected layers, training well under 1% of the parameters.",
+        "Use it with limited GPU memory, when you need many task-specific adapters on one base model, or for fast iteration. QLoRA adds a 4-bit quantized base.",
+        "Full fine-tuning can win when the domain shift is large and you have lots of data and compute.",
+        "Before fine-tuning at all, try prompting and RAG. Fine-tuning teaches format and behavior better than new facts."
+      ]
+    },
+    {
+      "id": "dl-7",
+      "topic": "dl",
+      "difficulty": 3,
+      "question": "A deployed LLM gives confident but wrong answers in a high-stakes setting. How would you investigate and mitigate it?",
+      "key_points": [
+        "Investigate: collect failing examples from logs, categorize them (missing knowledge, retrieval miss, reasoning error, ambiguous prompt), and measure the rate on an eval set.",
+        "Mitigate: ground answers with retrieval and citations, constrain to provided context, and let the model abstain.",
+        "Add verification: self-consistency checks, a second-pass verifier or rules, and confidence thresholds that route to a human.",
+        "Monitor continuously: sampled human review, user feedback, and alerts on drift in quality scores."
+      ]
+    },
+    {
+      "id": "dl-8",
+      "topic": "dl",
+      "difficulty": 2,
+      "question": "How do you evaluate an LLM-powered application?",
+      "key_points": [
+        "Define task-specific criteria (correctness, faithfulness to sources, helpfulness, safety, format) and build a golden test set from real queries.",
+        "Automatic metrics: exact match or F1 where possible; LLM-as-judge with a rubric, checked against human labels.",
+        "Human evaluation on samples, plus pairwise A/B comparisons between versions.",
+        "Track online: thumbs up/down, task completion, escalation rate, latency, and cost per query. Run evals on every prompt or model change."
+      ]
+    },
+    {
+      "id": "dl-9",
+      "topic": "dl",
+      "difficulty": 1,
+      "question": "What are embeddings, and why use cosine similarity to compare them?",
+      "key_points": [
+        "Embeddings are dense vectors where semantic similarity becomes geometric closeness (words, sentences, users, items).",
+        "Cosine similarity compares direction and ignores magnitude: cos = a·b / (‖a‖‖b‖).",
+        "With normalized vectors, cosine similarity equals the dot product, and ranking by it matches ranking by Euclidean distance.",
+        "At scale, vector databases use approximate nearest neighbor indexes (HNSW, IVF) to search quickly."
+      ]
+    },
+    {
+      "id": "dl-10",
+      "topic": "dl",
+      "difficulty": 2,
+      "question": "How does tokenization like BPE work, and why does it matter?",
+      "key_points": [
+        "Byte-pair encoding starts from characters or bytes and repeatedly merges the most frequent adjacent pair into a new token, building a subword vocabulary.",
+        "It handles rare and new words by splitting them into pieces, so there are no unknown tokens.",
+        "Matters for cost and context limits (priced per token), multilingual fairness (some languages need more tokens), and odd behavior with numbers and spelling.",
+        "Related: WordPiece, SentencePiece (unigram)."
+      ]
+    },
+    {
+      "id": "dl-11",
+      "topic": "dl",
+      "difficulty": 1,
+      "question": "Compare CNNs, RNNs, and Transformers. When would you use each?",
+      "key_points": [
+        "CNNs: local receptive fields and weight sharing, translation-equivariant. Images, some audio and time series.",
+        "RNNs and LSTMs: sequential processing with a hidden state. Hard to parallelize, struggle with long dependencies.",
+        "Transformers: attention over the whole sequence, highly parallel, scale well. Dominant for text and increasingly vision (ViT).",
+        "On small data or tight latency budgets, CNNs or even gradient boosting on features can still win."
+      ]
+    },
+    {
+      "id": "dl-12",
+      "topic": "dl",
+      "difficulty": 2,
+      "question": "How does Adam differ from SGD? When might you still pick SGD?",
+      "key_points": [
+        "Adam keeps running averages of gradients (momentum) and squared gradients, giving per-parameter adaptive learning rates with bias correction.",
+        "It converges fast with little tuning, which is why it's the default for Transformers. AdamW decouples weight decay properly.",
+        "SGD with momentum sometimes generalizes better, as in classic computer vision training.",
+        "Both depend on learning rate schedules: warmup, cosine decay."
+      ]
+    },
+    {
+      "id": "sql-1",
+      "topic": "sql",
+      "difficulty": 1,
+      "question": "Find the second highest salary from an employees table.",
+      "key_points": [
+        "Use DENSE_RANK so ties at the top don't break the answer.",
+        "Alternative: MAX(salary) WHERE salary < (SELECT MAX(salary) ...).",
+        "Ask about ties and the case where no second salary exists (return NULL)."
+      ],
+      "code": "SELECT salary\nFROM (\n  SELECT salary, DENSE_RANK() OVER (ORDER BY salary DESC) AS rnk\n  FROM employees\n) t\nWHERE rnk = 2\nLIMIT 1;"
+    },
+    {
+      "id": "sql-2",
+      "topic": "sql",
+      "difficulty": 1,
+      "question": "What's the difference between WHERE and HAVING?",
+      "key_points": [
+        "WHERE filters rows before grouping. It can't reference aggregates.",
+        "HAVING filters groups after GROUP BY. It can reference aggregates like COUNT(*) > 5.",
+        "Logical order: FROM → JOIN → WHERE → GROUP BY → HAVING → SELECT → window functions → ORDER BY → LIMIT.",
+        "Put non-aggregate filters in WHERE for performance."
+      ]
+    },
+    {
+      "id": "sql-3",
+      "topic": "sql",
+      "difficulty": 2,
+      "question": "Write a query for each user's running total of spend, ordered by date.",
+      "key_points": [
+        "Window function with PARTITION BY user and ORDER BY date.",
+        "The default frame with ORDER BY is RANGE UNBOUNDED PRECEDING, which lumps together rows with the same date. Use ROWS for a strict row-by-row total."
+      ],
+      "code": "SELECT user_id, order_date, amount,\n       SUM(amount) OVER (\n         PARTITION BY user_id\n         ORDER BY order_date\n         ROWS BETWEEN UNBOUNDED PRECEDING AND CURRENT ROW\n       ) AS running_total\nFROM orders;"
+    },
+    {
+      "id": "sql-4",
+      "topic": "sql",
+      "difficulty": 2,
+      "question": "Given a table events(user_id, event_date), compute a 7-day rolling average of daily active users.",
+      "key_points": [
+        "Aggregate to DAU per day first, then apply a window over 6 preceding rows.",
+        "Make sure there's a row for every date (join to a date spine), or use a RANGE interval frame, so missing days don't distort the window."
+      ],
+      "code": "WITH dau AS (\n  SELECT event_date, COUNT(DISTINCT user_id) AS dau\n  FROM events\n  GROUP BY event_date\n)\nSELECT event_date, dau,\n       AVG(dau) OVER (\n         ORDER BY event_date\n         ROWS BETWEEN 6 PRECEDING AND CURRENT ROW\n       ) AS dau_7d_avg\nFROM dau;"
+    },
+    {
+      "id": "sql-5",
+      "topic": "sql",
+      "difficulty": 2,
+      "question": "You LEFT JOIN users to orders and add WHERE orders.status = 'paid'. What goes wrong?",
+      "key_points": [
+        "The WHERE filter removes rows where orders columns are NULL, which turns the LEFT JOIN into an INNER JOIN. Users with no paid orders disappear.",
+        "Put the condition in the ON clause to keep all users.",
+        "Also watch for fan-out: joining one-to-many inflates SUMs and COUNTs on the 'one' side."
+      ],
+      "code": "SELECT u.user_id, COUNT(o.order_id) AS paid_orders\nFROM users u\nLEFT JOIN orders o\n  ON o.user_id = u.user_id\n AND o.status = 'paid'\nGROUP BY u.user_id;"
+    },
+    {
+      "id": "sql-6",
+      "topic": "sql",
+      "difficulty": 3,
+      "question": "Compute day-1 retention: the share of users who came back the day after signing up.",
+      "key_points": [
+        "Join signups to activity on the next day and divide distinct returners by distinct signups, per signup date.",
+        "Clarify the definition: exactly day 1, or within 7 days? Calendar day or 24 hours? Which time zone?",
+        "Date arithmetic syntax varies: DATE_ADD, + INTERVAL '1 day', DATEADD."
+      ],
+      "code": "SELECT s.signup_date,\n       COUNT(DISTINCT s.user_id) AS signups,\n       COUNT(DISTINCT a.user_id) AS returned_d1,\n       COUNT(DISTINCT a.user_id) * 1.0 / COUNT(DISTINCT s.user_id) AS d1_retention\nFROM signups s\nLEFT JOIN activity a\n  ON a.user_id = s.user_id\n AND a.activity_date = s.signup_date + INTERVAL '1 day'\nGROUP BY s.signup_date;"
+    },
+    {
+      "id": "sql-7",
+      "topic": "sql",
+      "difficulty": 2,
+      "question": "Get the top 3 products by revenue in each category. When would you use ROW_NUMBER, RANK, or DENSE_RANK?",
+      "key_points": [
+        "ROW_NUMBER: unique 1,2,3 and breaks ties arbitrarily (exactly 3 rows per group).",
+        "RANK: ties share a rank and leave gaps (1,1,3). DENSE_RANK: ties share a rank with no gaps (1,1,2).",
+        "Ask how ties should be handled. That choice decides the function."
+      ],
+      "code": "WITH r AS (\n  SELECT category, product_id, SUM(revenue) AS rev,\n         ROW_NUMBER() OVER (PARTITION BY category\n                            ORDER BY SUM(revenue) DESC) AS rn\n  FROM sales\n  GROUP BY category, product_id\n)\nSELECT category, product_id, rev\nFROM r\nWHERE rn <= 3;"
+    },
+    {
+      "id": "sql-8",
+      "topic": "sql",
+      "difficulty": 1,
+      "question": "How do you find duplicate rows on email in a users table, and keep only the earliest one?",
+      "key_points": [
+        "GROUP BY email HAVING COUNT(*) > 1 finds them.",
+        "To dedupe, rank within each email by created_at and keep rn = 1."
+      ],
+      "code": "-- find\nSELECT email, COUNT(*)\nFROM users GROUP BY email HAVING COUNT(*) > 1;\n\n-- keep earliest\nSELECT * FROM (\n  SELECT *, ROW_NUMBER() OVER (PARTITION BY email ORDER BY created_at) AS rn\n  FROM users\n) t WHERE rn = 1;"
+    },
+    {
+      "id": "sql-9",
+      "topic": "sql",
+      "difficulty": 2,
+      "question": "Calculate month-over-month revenue growth.",
+      "key_points": [
+        "Aggregate to monthly revenue, then use LAG to get the previous month.",
+        "Guard against division by zero with NULLIF.",
+        "DATE_TRUNC syntax differs by engine; mention that."
+      ],
+      "code": "WITH m AS (\n  SELECT DATE_TRUNC('month', order_date) AS month, SUM(amount) AS revenue\n  FROM orders GROUP BY 1\n)\nSELECT month, revenue,\n       (revenue - LAG(revenue) OVER (ORDER BY month))\n         / NULLIF(LAG(revenue) OVER (ORDER BY month), 0) AS mom_growth\nFROM m\nORDER BY month;"
+    },
+    {
+      "id": "sql-10",
+      "topic": "sql",
+      "difficulty": 3,
+      "question": "Find users who logged in on at least 3 consecutive days.",
+      "key_points": [
+        "Gaps-and-islands: subtract ROW_NUMBER (in days) from the date. Consecutive dates share the same group key.",
+        "Dedupe to one row per user per day first.",
+        "Alternative: LAG/LEAD comparisons, but islands generalize to any streak length."
+      ],
+      "code": "WITH d AS (\n  SELECT DISTINCT user_id, login_date FROM logins\n), g AS (\n  SELECT user_id, login_date,\n         login_date - (ROW_NUMBER() OVER (PARTITION BY user_id\n                                          ORDER BY login_date)) * INTERVAL '1 day' AS grp\n  FROM d\n)\nSELECT DISTINCT user_id\nFROM g\nGROUP BY user_id, grp\nHAVING COUNT(*) >= 3;"
+    },
+    {
+      "id": "py-1",
+      "topic": "py",
+      "difficulty": 1,
+      "question": "Compare Python lists, tuples, sets, and dicts, including lookup complexity.",
+      "key_points": [
+        "List: ordered, mutable. Membership test O(n), append amortized O(1), index O(1).",
+        "Tuple: ordered, immutable, hashable if its contents are. Good for fixed records and dict keys.",
+        "Set: unordered unique items, average O(1) membership. Dict: key-value hash map, average O(1) get and set, keeps insertion order (3.7+).",
+        "Interview tip: swapping a list membership check for a set often turns O(n²) into O(n)."
+      ]
+    },
+    {
+      "id": "py-2",
+      "topic": "py",
+      "difficulty": 2,
+      "question": "In pandas, what's the difference between groupby().agg() and groupby().transform()?",
+      "key_points": [
+        "agg reduces each group to one row (summary table).",
+        "transform returns a result aligned to the original rows, so you can add group-level stats as a column.",
+        "apply is the flexible but slow fallback.",
+        "Example: share of each order in the user's total spend."
+      ],
+      "code": "df['user_total'] = df.groupby('user_id')['amount'].transform('sum')\ndf['share'] = df['amount'] / df['user_total']\n\nsummary = df.groupby('user_id').agg(total=('amount', 'sum'),\n                                    orders=('order_id', 'nunique'))"
+    },
+    {
+      "id": "py-3",
+      "topic": "py",
+      "difficulty": 2,
+      "question": "Implement cosine similarity in NumPy, both for two vectors and for a query against a matrix.",
+      "key_points": [
+        "Normalize, then take a dot product. Vectorize instead of looping.",
+        "Guard against zero-norm vectors.",
+        "For top-k, use np.argpartition for O(n) selection before sorting the k results."
+      ],
+      "code": "import numpy as np\n\ndef cosine(a, b):\n    return a @ b / (np.linalg.norm(a) * np.linalg.norm(b) + 1e-12)\n\ndef top_k(query, M, k=5):\n    Mn = M / (np.linalg.norm(M, axis=1, keepdims=True) + 1e-12)\n    q = query / (np.linalg.norm(query) + 1e-12)\n    sims = Mn @ q\n    idx = np.argpartition(-sims, k)[:k]\n    return idx[np.argsort(-sims[idx])], sims"
+    },
+    {
+      "id": "py-4",
+      "topic": "py",
+      "difficulty": 2,
+      "question": "Write a function that returns the moving average of a stream of numbers with window size k.",
+      "key_points": [
+        "Keep a deque and a running sum for O(1) per update instead of re-summing the window.",
+        "Clarify how to handle the first k−1 values (partial window or None)."
+      ],
+      "code": "from collections import deque\n\nclass MovingAverage:\n    def __init__(self, k):\n        self.k, self.q, self.total = k, deque(), 0.0\n\n    def next(self, x):\n        self.q.append(x)\n        self.total += x\n        if len(self.q) > self.k:\n            self.total -= self.q.popleft()\n        return self.total / len(self.q)"
+    },
+    {
+      "id": "py-5",
+      "topic": "py",
+      "difficulty": 3,
+      "question": "How do you sample k items uniformly from a stream of unknown length in one pass?",
+      "key_points": [
+        "Reservoir sampling: keep the first k items. For item i (0-indexed, i ≥ k), pick j uniformly from [0, i] and replace slot j if j < k.",
+        "Every item ends up kept with probability k/n. O(n) time, O(k) memory.",
+        "Common follow-up: prove it by induction."
+      ],
+      "code": "import random\n\ndef reservoir(stream, k):\n    res = []\n    for i, x in enumerate(stream):\n        if i < k:\n            res.append(x)\n        else:\n            j = random.randint(0, i)\n            if j < k:\n                res[j] = x\n    return res"
+    },
+    {
+      "id": "py-6",
+      "topic": "py",
+      "difficulty": 3,
+      "question": "Implement k-means from scratch in NumPy.",
+      "key_points": [
+        "Vectorize the distance computation with broadcasting.",
+        "Handle empty clusters (re-seed them) and stop on convergence.",
+        "Mention k-means++ initialization as an improvement over random choice."
+      ],
+      "code": "import numpy as np\n\ndef kmeans(X, k, iters=100, seed=0):\n    rng = np.random.default_rng(seed)\n    C = X[rng.choice(len(X), k, replace=False)]\n    for _ in range(iters):\n        d = ((X[:, None, :] - C[None, :, :]) ** 2).sum(-1)\n        labels = d.argmin(1)\n        newC = np.array([X[labels == j].mean(0) if (labels == j).any()\n                         else X[rng.integers(len(X))] for j in range(k)])\n        if np.allclose(newC, C):\n            break\n        C = newC\n    return C, labels"
+    },
+    {
+      "id": "py-7",
+      "topic": "py",
+      "difficulty": 1,
+      "question": "Why is vectorized pandas or NumPy code faster than df.apply or a Python loop?",
+      "key_points": [
+        "Vectorized operations run in compiled C over contiguous arrays and skip per-element Python interpreter overhead.",
+        "apply with a Python function is essentially a loop with extra overhead.",
+        "Prefer built-in methods (.str, .dt, np.where, np.select), then numba or Cython if really needed.",
+        "Also reduce memory: category dtypes, downcast numerics, and avoid object columns."
+      ]
+    },
+    {
+      "id": "py-8",
+      "topic": "py",
+      "difficulty": 1,
+      "question": "What does a generator do in Python, and when would you use one?",
+      "key_points": [
+        "A function with yield returns a lazy iterator that produces values on demand and keeps its state between calls.",
+        "Constant memory for large or infinite sequences: streaming files line by line, batching data.",
+        "Generator expressions: (x*x for x in data).",
+        "Can be consumed only once."
+      ]
+    },
+    {
+      "id": "py-9",
+      "topic": "py",
+      "difficulty": 1,
+      "question": "Remove duplicates from a list while preserving order.",
+      "key_points": [
+        "Track seen items in a set: O(n).",
+        "One-liner: list(dict.fromkeys(items)), since dicts keep insertion order.",
+        "Items must be hashable; otherwise convert them (e.g. tuples)."
+      ],
+      "code": "def dedupe(items):\n    seen, out = set(), []\n    for x in items:\n        if x not in seen:\n            seen.add(x)\n            out.append(x)\n    return out"
+    },
+    {
+      "id": "py-10",
+      "topic": "py",
+      "difficulty": 2,
+      "question": "Compute ROC-AUC by hand without sklearn.",
+      "key_points": [
+        "AUC is the probability that a random positive scores higher than a random negative.",
+        "Rank-based (Mann-Whitney) formula: sort by score, sum the ranks of the positives.",
+        "AUC = (sum_ranks_pos − n_pos(n_pos+1)/2) / (n_pos · n_neg). Use average ranks for ties."
+      ],
+      "code": "import numpy as np\nfrom scipy.stats import rankdata\n\ndef auc(y, s):\n    y = np.asarray(y); r = rankdata(s)\n    n1 = y.sum(); n0 = len(y) - n1\n    return (r[y == 1].sum() - n1 * (n1 + 1) / 2) / (n1 * n0)"
+    },
+    {
+      "id": "product-1",
+      "topic": "product",
+      "difficulty": 2,
+      "question": "Daily active users dropped 10% yesterday. How do you investigate?",
+      "key_points": [
+        "Clarify: which metric definition, a sudden drop or a trend, and is it real (check data pipelines, logging changes, dashboard bugs)?",
+        "Check external factors: holidays, outages, competitor launches, seasonality vs last year.",
+        "Segment: platform, app version, country, new vs returning users, acquisition channel. Find where the drop concentrates.",
+        "Check internal changes: releases, experiments, marketing spend. Form a hypothesis, validate it, and recommend action."
+      ]
+    },
+    {
+      "id": "product-2",
+      "topic": "product",
+      "difficulty": 2,
+      "question": "What metrics would you use to measure the success of a new 'Stories' feature in a social app?",
+      "key_points": [
+        "Start from the goal: engagement and creation without cannibalizing core use.",
+        "Adoption: % of DAU who view or post Stories. Engagement: stories viewed per user, completion rate, replies.",
+        "North-star tie-in: time spent or sessions per user, D7/D30 retention.",
+        "Guardrails: feed engagement (cannibalization), app performance, reports or blocks. Look at creators and viewers separately."
+      ]
+    },
+    {
+      "id": "product-3",
+      "topic": "product",
+      "difficulty": 2,
+      "question": "Design an A/B test for a redesigned checkout button.",
+      "key_points": [
+        "Hypothesis and primary metric: checkout conversion per visitor. Secondary: revenue per visitor, time to purchase. Guardrails: refunds, errors, latency.",
+        "Randomize by user (not session) for a consistent experience. Compute sample size from baseline, MDE, α, and power.",
+        "Run whole weeks, don't peek (or use sequential testing), and check sample ratio mismatch.",
+        "Analyze with a two-proportion z-test or regression with CUPED. Check segments for heterogeneity before deciding."
+      ]
+    },
+    {
+      "id": "product-4",
+      "topic": "product",
+      "difficulty": 3,
+      "question": "How do you run experiments in a two-sided marketplace (like ride-sharing) where users interfere with each other?",
+      "key_points": [
+        "Interference breaks SUTVA: treated riders take drivers from control riders, which biases the estimate (often overstated).",
+        "Cluster randomization by geography or market.",
+        "Switchback tests: alternate treatment and control across time windows within a region.",
+        "Or randomize on one side only and measure both sides; use budget-split designs for ads. Expect tradeoffs in variance and power."
+      ]
+    },
+    {
+      "id": "product-5",
+      "topic": "product",
+      "difficulty": 2,
+      "question": "What is the novelty effect, and how do you detect it?",
+      "key_points": [
+        "Users engage more with something just because it's new; the lift fades as the novelty wears off. The opposite is change aversion.",
+        "Detect it: plot treatment effect over time, and compare new users (no prior expectation) with existing users.",
+        "Mitigate: run longer, judge on the stable period, keep a long-term holdout.",
+        "Watch for primacy effects too."
+      ]
+    },
+    {
+      "id": "product-6",
+      "topic": "product",
+      "difficulty": 2,
+      "question": "What is a sample ratio mismatch, and what does it tell you?",
+      "key_points": [
+        "The observed split differs from the designed split (e.g. 50.8/49.2 on a 50/50 test), checked with a chi-square test.",
+        "It signals a broken experiment: bugs in assignment, redirects, bots, or the treatment itself causing crashes and dropped logging.",
+        "Don't trust the results until it's explained.",
+        "Check SRM by segment (browser, platform) to find the source."
+      ]
+    },
+    {
+      "id": "product-7",
+      "topic": "product",
+      "difficulty": 2,
+      "question": "Your A/B test shows a statistically significant 0.2% lift. Would you launch?",
+      "key_points": [
+        "Statistical significance is not the same as practical significance: compare the lift and its CI against the MDE and business value.",
+        "Weigh costs: engineering maintenance, complexity, risks to guardrail metrics.",
+        "Check robustness: novelty, segment effects, SRM, and whether this metric was pre-registered as primary.",
+        "At huge scale (billions of sessions), 0.2% can be worth a lot. Make the call explicit with expected value."
+      ]
+    },
+    {
+      "id": "product-8",
+      "topic": "product",
+      "difficulty": 1,
+      "question": "What would you pick as the North Star metric for a music streaming service, and why?",
+      "key_points": [
+        "A good North Star reflects value delivered to users and predicts long-term revenue.",
+        "Candidate: time spent listening per user per week, or weekly active listeners.",
+        "Sanity-check against gaming (autoplay inflates time), and pair it with retention and subscriber conversion.",
+        "Break it into inputs: discovery, playlist creation, sessions, skips."
+      ]
+    },
+    {
+      "id": "product-9",
+      "topic": "product",
+      "difficulty": 3,
+      "question": "What is the 'peeking' problem in A/B tests, and how do you fix it?",
+      "key_points": [
+        "Checking p-values repeatedly and stopping as soon as p < 0.05 inflates the false positive rate well above 5%.",
+        "Fix: fix the sample size and duration up front and analyze once.",
+        "Or use sequential methods built for continuous monitoring: group sequential designs with alpha spending, mSPRT or always-valid p-values.",
+        "Bayesian approaches still need decision rules decided in advance."
+      ]
+    },
+    {
+      "id": "product-10",
+      "topic": "product",
+      "difficulty": 3,
+      "question": "What is CUPED, and why would you use it?",
+      "key_points": [
+        "Controlled-experiment Using Pre-Experiment Data: adjust the metric with a pre-period covariate. Y_adj = Y − θ(X − mean X), where θ = cov(X,Y)/var(X).",
+        "Reduces variance (often 20-50%), giving shorter tests or a smaller MDE without bias, because pre-period data are independent of treatment.",
+        "Works best when the pre-period metric correlates strongly with the outcome.",
+        "Close cousin of regression adjustment (ANCOVA)."
+      ]
+    },
+    {
+      "id": "product-11",
+      "topic": "product",
+      "difficulty": 2,
+      "question": "You can't run an A/B test for a feature (e.g. a pricing change by law must apply to everyone). How do you measure its impact?",
+      "key_points": [
+        "Use a quasi-experiment: difference-in-differences against a comparable unaffected market or segment.",
+        "Synthetic control: build a weighted combination of control units that matches the pre-period trend.",
+        "Interrupted time series with seasonality modeled; regression discontinuity if there's a threshold.",
+        "State the assumptions and run placebo tests to build confidence."
+      ]
+    },
+    {
+      "id": "sysd-1",
+      "topic": "sysd",
+      "difficulty": 3,
+      "question": "Design a product recommendation system for an e-commerce site.",
+      "key_points": [
+        "Clarify goal and metric: CTR, conversion, or revenue per session; online A/B test as the final judge. Latency budget, catalog size.",
+        "Two stages: candidate generation (collaborative filtering, two-tower embeddings with ANN, co-purchase, popularity) then ranking (gradient boosting or deep model on user, item, and context features).",
+        "Data: impressions, clicks, purchases as implicit feedback; handle position bias, negative sampling, and cold start (content features, popularity).",
+        "Serving: precomputed embeddings, feature store, caching. Monitoring, retraining cadence, and diversity or business rules in re-ranking."
+      ]
+    },
+    {
+      "id": "sysd-2",
+      "topic": "sysd",
+      "difficulty": 3,
+      "question": "Design a real-time fraud detection system for card payments.",
+      "key_points": [
+        "Constraints: decide in under ~100ms, extreme class imbalance, adversaries who adapt, labels (chargebacks) arrive weeks late.",
+        "Features: transaction amount and merchant, velocity features (count/sum over 1h/24h), device and geo anomalies, graph links between accounts. Use a streaming feature store.",
+        "Model: gradient boosting plus rules, with thresholds tuned to cost (fraud loss vs false-decline cost). Add a review queue for gray-zone scores.",
+        "Feedback loop: delayed labels, drift monitoring, frequent retraining, and backtesting on time-based splits."
+      ]
+    },
+    {
+      "id": "sysd-3",
+      "topic": "sysd",
+      "difficulty": 3,
+      "question": "Design the ranking system for a social media news feed.",
+      "key_points": [
+        "Objective: a weighted mix of predicted actions (like, comment, share, dwell time) minus negative signals (hide, report). Define the weights with product teams.",
+        "Pipeline: candidate sourcing (follows, groups, recommended) → lightweight first-pass ranker → heavy multi-task neural ranker → re-ranking for diversity, freshness, and integrity.",
+        "Training data from logged impressions. Be careful with feedback loops and position bias (use exploration).",
+        "Evaluate offline (AUC/NDCG per task) and online through A/B tests on long-term metrics like retention."
+      ]
+    },
+    {
+      "id": "sysd-4",
+      "topic": "sysd",
+      "difficulty": 2,
+      "question": "Your model's performance in production is degrading. How do you detect and handle drift?",
+      "key_points": [
+        "Types: data drift (input distribution shifts), concept drift (the input-to-label relationship changes), and upstream pipeline breakage.",
+        "Monitor input feature distributions (PSI, KS tests), prediction distributions, and data quality (nulls, schema).",
+        "Track outcome metrics once labels arrive, and use proxy metrics before that.",
+        "Respond: alerting, root-cause analysis, retraining on recent data, scheduled or triggered retraining, and a fallback model."
+      ]
+    },
+    {
+      "id": "sysd-5",
+      "topic": "sysd",
+      "difficulty": 2,
+      "question": "When would you choose batch inference versus real-time inference?",
+      "key_points": [
+        "Batch: predictions precomputed on a schedule (nightly churn scores, recommendations emails). Cheap and simple, but stale.",
+        "Real-time: computed per request (fraud, search ranking). Fresh and context-aware, but needs low-latency serving and online features.",
+        "Hybrid: precompute embeddings or candidates in batch, score in real time.",
+        "Decide on freshness needs, latency SLA, request volume, and cost."
+      ]
+    },
+    {
+      "id": "sysd-6",
+      "topic": "sysd",
+      "difficulty": 2,
+      "question": "What is training-serving skew, and how do you prevent it?",
+      "key_points": [
+        "The model sees different features at serving time than at training time: different code paths, time-travel leakage in training, stale or missing online features.",
+        "Prevent with a feature store that serves the same feature definitions offline and online, plus point-in-time-correct joins for training data.",
+        "Log the served features and train on those logs.",
+        "Monitor by comparing online and offline feature distributions."
+      ]
+    },
+    {
+      "id": "sysd-7",
+      "topic": "sysd",
+      "difficulty": 3,
+      "question": "Design an LLM-powered customer support assistant that answers from company docs.",
+      "key_points": [
+        "RAG pipeline: ingest and chunk docs with metadata, embed, store in a vector index; retrieve with hybrid search and a reranker; generate with citations.",
+        "Guardrails: answer only from retrieved context, abstain or hand off to a human when confidence is low, PII redaction, prompt-injection defenses.",
+        "Cost and latency: cache frequent questions, route easy queries to a smaller model, limit context size.",
+        "Evaluation: golden Q&A set, faithfulness and correctness scoring, deflection rate, CSAT, escalation rate; feed failures back into the docs and eval set."
+      ]
+    },
+    {
+      "id": "sysd-8",
+      "topic": "sysd",
+      "difficulty": 2,
+      "question": "How do you handle the cold-start problem in recommendations?",
+      "key_points": [
+        "New users: popularity or trending by region, onboarding questions, context (device, referral source), then quickly use early interactions.",
+        "New items: content-based features and embeddings (text, image), plus exploration through bandits to collect signal.",
+        "Hybrid models that combine collaborative and content features.",
+        "Measure cold-start segments separately in evaluation."
+      ]
+    },
+    {
+      "id": "behav-1",
+      "topic": "behav",
+      "difficulty": 1,
+      "question": "Walk me through a data science project you're proud of, end to end.",
+      "key_points": [
+        "Use STAR or a problem → approach → impact arc. Lead with the business problem and why it mattered.",
+        "Show judgment: how you framed it, the data issues, the baseline, why you chose this model, the tradeoffs you made.",
+        "Quantify impact (revenue, time saved, metric lift) and how you validated it (A/B test, backtest).",
+        "End with what you'd do differently. Keep it to about 2-3 minutes and be ready for deep-dive follow-ups."
+      ]
+    },
+    {
+      "id": "behav-2",
+      "topic": "behav",
+      "difficulty": 1,
+      "question": "Tell me about a time your analysis or model was wrong.",
+      "key_points": [
+        "Pick a real mistake with stakes, not a humble-brag.",
+        "Explain how you found it, owned it, and communicated it quickly to stakeholders.",
+        "Describe the fix and the process change that prevents a repeat (tests, validation checks, peer review).",
+        "Interviewers are looking for ownership, honesty, and learning."
+      ]
+    },
+    {
+      "id": "behav-3",
+      "topic": "behav",
+      "difficulty": 1,
+      "question": "How would you explain a complex model result to a non-technical executive?",
+      "key_points": [
+        "Lead with the decision and the 'so what', then the evidence. Skip the math unless asked.",
+        "Use analogies, one clear visual, and concrete numbers in business units (dollars, customers).",
+        "Be upfront about uncertainty and limitations in plain words.",
+        "Finish with a recommendation and next steps. Give an example from your experience."
+      ]
+    },
+    {
+      "id": "behav-4",
+      "topic": "behav",
+      "difficulty": 2,
+      "question": "Tell me about a time you disagreed with a product manager or stakeholder.",
+      "key_points": [
+        "Set up the context and why the disagreement mattered.",
+        "Show that you listened to their goals and brought data, not just opinion. Propose a test or analysis to resolve it.",
+        "Show the resolution, including disagree-and-commit if it went their way.",
+        "Highlight the relationship staying strong and the outcome."
+      ]
+    },
+    {
+      "id": "behav-5",
+      "topic": "behav",
+      "difficulty": 2,
+      "question": "You get five urgent analysis requests from different teams. How do you prioritize?",
+      "key_points": [
+        "Clarify each request's decision, deadline, and impact. Some requests are really questions that a quick answer settles.",
+        "Prioritize by business impact and urgency; align with your manager on tradeoffs.",
+        "Communicate timelines openly, offer quick partial answers, and push back on low-value work.",
+        "Long term: build self-serve dashboards or tools for repeated questions."
+      ]
+    },
+    {
+      "id": "behav-6",
+      "topic": "behav",
+      "difficulty": 1,
+      "question": "Why do you want this data science role, and why this company?",
+      "key_points": [
+        "Connect your skills and past work to the specific problems this team works on. Research the product and their data challenges.",
+        "Show what excites you about the domain, beyond the job title.",
+        "Mention what you want to learn and how you'll contribute early.",
+        "Keep it specific; generic answers stand out badly."
+      ]
+    }
+  ]
+}
