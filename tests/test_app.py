@@ -27,7 +27,7 @@ def run(page: str | None = None) -> AppTest:
 
 def test_practice_reveal_and_grade_saves_progress():
     at = run()
-    assert at.header[0].value == "Practice cards"
+    assert any("Practice cards" in m.value for m in at.markdown)
     reveal = next(b for b in at.button if b.label == "Show key points")
     reveal.click().run()
     assert not at.exception
@@ -54,7 +54,7 @@ def test_bank_search_filters():
 
 def test_progress_page_renders():
     at = run("Progress")
-    assert at.header[0].value == "Progress"
+    assert any("il-bars" in m.value for m in at.markdown)
 
 
 def test_session_mode_does_not_write_file(monkeypatch):
@@ -72,3 +72,11 @@ def test_session_mode_does_not_write_file(monkeypatch):
 def test_progress_page_has_backup_download():
     at = run("Progress")
     assert any(e.proto.label == "Download my progress (.json)" for e in at.get("download_button"))
+
+
+def test_grading_queues_a_toast():
+    at = run()
+    next(b for b in at.button if b.label == "Show key points").click().run()
+    at.button(key="g2").click().run()
+    assert not at.exception
+    assert any("Next review in" in t.value for t in at.toast)
