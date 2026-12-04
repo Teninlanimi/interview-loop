@@ -1,0 +1,8 @@
+# Only the static page is deployed to Vercel
+next-song-predictor/
+tests/
+__pycache__/
+.venv/
+*.py
+requirements.txt
+questions.json

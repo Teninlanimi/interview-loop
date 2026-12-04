@@ -86,3 +86,9 @@ INTERVIEW_LOOP_PROGRESS = "session"   # each visitor keeps their own progress in
 In `session` mode, progress is never written to the server, so visitors don't share or overwrite each other's progress. Visitors can download a backup from the **Progress** page and restore it later. If you leave `ANTHROPIC_API_KEY` out, visitors paste their own key in the sidebar.
 
 For persistent, multi-user progress on a hosted app, move storage to a database.
+
+### HTML version on Vercel
+
+`vercel.json` deploys the HTML version as a static site: `node scripts/build-web.mjs` writes `site/index.html` (adding the doctype and viewport tag that claude.ai normally supplies), and nothing is installed. Import this repo at [vercel.com/new](https://vercel.com/new) and keep the defaults. Every push to `main` then redeploys.
+
+Off claude.ai, the page has no access to Claude, so it hides the feedback, mock interview and dictation features. Card practice, spaced repetition, progress and the question bank all work, and progress is saved in the visitor's browser.
