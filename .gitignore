@@ -6,3 +6,5 @@ progress.tmp
 .streamlit/secrets.toml
 .pytest_cache/
 .claude/
+site/
+.vercel/
