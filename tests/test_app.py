@@ -80,3 +80,28 @@ def test_grading_queues_a_toast():
     at.button(key="g2").click().run()
     assert not at.exception
     assert any("Next review in" in t.value for t in at.toast)
+
+
+def test_next_appears_after_reveal_and_moves_on():
+    at = run()
+    assert any(b.label == "Skip" for b in at.button)
+    first = at.session_state["card_id"]
+    next(b for b in at.button if b.label == "Show key points").click().run()
+    assert not any(b.label == "Skip" for b in at.button)
+    at.button(key="next_bottom").click().run()
+    assert not at.exception
+    assert at.session_state["card_id"] != first
+
+
+def test_next_after_claude_feedback_grades_from_score():
+    import core
+    at = run()
+    qid = at.session_state["card_id"]
+    fb = core.Feedback(score=4, verdict="Solid", covered=["a"], missing=[], better_answer="b", follow_up="c")
+    at.session_state["feedback"] = {qid: fb}
+    at.run()
+    at.button(key="next_top").click().run()
+    assert not at.exception
+    saved = json.loads(DATA.read_text())
+    assert saved["cards"][qid]["last"] == 2  # 4/5 -> Good
+    assert any("Graded Good from Claude's 4/5" in t.value for t in at.toast)

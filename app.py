@@ -115,6 +115,36 @@ GRADE_FLASH = [
 ]
 
 
+# Claude's 1-5 score -> self-grade (0 Again, 1 Hard, 2 Good, 3 Easy), used when you press
+# Next after getting feedback without grading the card yourself.
+SCORE_TO_GRADE = {1: 0, 2: 0, 3: 1, 4: 2, 5: 3}
+
+
+def apply_grade(q, g: int, source: str = "") -> None:
+    card = progress.cards.get(q.id, {"box": 0})
+    before = card["box"]
+    _, days = core.next_box(before, g)
+    progress.grade(q.id, g)
+    save()
+    if before < core.MASTERED_BOX <= progress.cards[q.id]["box"]:
+        ss.flash = {"msg": "Card mastered! It won't come back for weeks.", "icon": "🏆", "party": True}
+    else:
+        msg, icon = GRADE_FLASH[g]
+        ss.flash = {"msg": source + msg.format(t=core.fmt_interval(days)), "icon": icon}
+
+
+def next_question(q) -> None:
+    """Move on. If Claude scored this answer and you didn't grade it, schedule it from that score."""
+    fb = ss.feedback.get(q.id)
+    if fb is not None and not isinstance(fb, str):
+        score = core.clamp5(fb.score)
+        g = SCORE_TO_GRADE[score]
+        apply_grade(q, g, f"Graded {core.GRADES[g]} from Claude's {score}/5. ")
+    ss.feedback.pop(q.id, None)
+    pick_card(skip=q.id)
+    st.rerun()
+
+
 def render_feedback(fb, qid: str) -> None:
     if isinstance(fb, str):
         st.error(fb)
@@ -176,7 +206,12 @@ def page_practice() -> None:
                         ss.feedback[q.id] = str(e)
         if c2.button("Show key points", type="primary", disabled=ss.revealed, use_container_width=True):
             ss.revealed = True
-        if c3.button("Skip", use_container_width=True):
+        has_score = q.id in ss.feedback and not isinstance(ss.feedback[q.id], str)
+        answered = has_score or ss.revealed
+        if answered:
+            if c3.button("Next question →", key="next_top", type="primary", use_container_width=True):
+                next_question(q)
+        elif c3.button("Skip", key="skip", use_container_width=True):
             pick_card(skip=q.id)
             st.rerun()
 
@@ -196,18 +231,18 @@ def page_practice() -> None:
                 for g, (col, label) in enumerate(zip(cols, core.GRADES)):
                     _, days = core.next_box(card["box"], g)
                     if col.button(f"**{label}**  \n:small[next in {core.fmt_interval(days)}]", key=f"g{g}", use_container_width=True):
-                        before = card["box"]
-                        progress.grade(q.id, g)
-                        save()
-                        after = progress.cards[q.id]["box"]
-                        if before < core.MASTERED_BOX <= after:
-                            ss.flash = {"msg": "Card mastered! It won't come back for weeks.", "icon": "🏆", "party": True}
-                        else:
-                            msg, icon = GRADE_FLASH[g]
-                            ss.flash = {"msg": msg.format(t=core.fmt_interval(days)), "icon": icon}
+                        apply_grade(q, g)
                         ss.feedback.pop(q.id, None)
                         pick_card(skip=q.id)
                         st.rerun()
+
+        # A second Next at the bottom, so you don't have to scroll back up past long feedback.
+        if answered:
+            hint = ("Uses Claude's score to schedule this card if you haven't graded it." if has_score
+                    else "Grade the card above to schedule it, or move on without grading.")
+            _, right = st.columns([2, 1])
+            if right.button("Next question →", key="next_bottom", type="primary", use_container_width=True, help=hint):
+                next_question(q)
 
 
 # ---------------------------------------------------------------- mock interview
