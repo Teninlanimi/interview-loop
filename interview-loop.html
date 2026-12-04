@@ -203,9 +203,44 @@ details.item .body{padding:14px;display:grid;gap:12px}
   .msg{max-width:95%}
   .save{margin-left:0;width:100%}
 }
+/* next, toast, score ring */
+.next-row{display:flex;justify-content:flex-end;align-items:center;gap:10px;flex-wrap:wrap;border-top:1px dashed var(--line);padding-top:14px}
+.btn.next{min-height:44px;padding-inline:18px}
+.toast{position:fixed;left:50%;bottom:max(20px,env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:20;background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:.9rem;font-weight:500;box-shadow:0 10px 30px -10px rgba(0,0,0,.4);max-width:min(92vw,520px);display:flex;gap:8px;align-items:center;pointer-events:none}
+.toast i{width:9px;height:9px;border-radius:50%;flex:none;background:var(--accent)}
+.toast.t0 i{background:var(--bad)} .toast.t1 i{background:var(--warn)} .toast.t3 i,.toast.win i{background:var(--good)}
+.ring{position:relative;width:64px;height:64px;flex:none}
+.ring svg{width:100%;height:100%;transform:rotate(-90deg)}
+.ring .trk{stroke:var(--line)} .ring .arc{stroke:var(--accent);stroke-linecap:round}
+.ring.s1 .arc,.ring.s2 .arc{stroke:var(--bad)} .ring.s3 .arc{stroke:var(--warn)} .ring.s5 .arc{stroke:var(--good)}
+.ring b{position:absolute;inset:0;display:grid;place-items:center;font-family:var(--font-display);font-size:1.15rem;font-variant-numeric:tabular-nums}
+.ring b small{font-size:.7rem;color:var(--muted);font-weight:500}
+#fx{position:fixed;inset:0;width:100%;height:100%;pointer-events:none;z-index:19}
+
 @media (prefers-reduced-motion:no-preference){
-  .card,.scorecard,.fb{animation:rise .25s ease-out}
-  @keyframes rise{from{transform:translateY(4px)}to{transform:none}}
+  .card,.scorecard,.fb{animation:rise .3s cubic-bezier(.2,.7,.3,1)}
+  @keyframes rise{from{transform:translateY(10px);opacity:0}to{transform:none;opacity:1}}
+  .panel.kpp{animation:flip .45s cubic-bezier(.2,.7,.3,1);transform-origin:top center}
+  @keyframes flip{from{transform:perspective(900px) rotateX(-14deg);opacity:0}to{transform:none;opacity:1}}
+  .kp li{animation:rise .35s both}
+  .kp li:nth-child(2){animation-delay:.06s}.kp li:nth-child(3){animation-delay:.12s}.kp li:nth-child(4){animation-delay:.18s}.kp li:nth-child(5){animation-delay:.24s}.kp li:nth-child(n+6){animation-delay:.3s}
+  .grade{animation:rise .3s both;transition:transform .15s,border-color .15s,background .15s}
+  .grade:nth-child(2){animation-delay:.05s}.grade:nth-child(3){animation-delay:.1s}.grade:nth-child(4){animation-delay:.15s}
+  .grade:hover{transform:translateY(-2px)}
+  .grade.g0:hover{background:color-mix(in srgb,var(--bad) 8%,var(--surface))} .grade.g1:hover{background:color-mix(in srgb,var(--warn) 8%,var(--surface))}
+  .grade.g2:hover{background:color-mix(in srgb,var(--accent) 8%,var(--surface))} .grade.g3:hover{background:color-mix(in srgb,var(--good) 8%,var(--surface))}
+  .btn.next{animation:pop .35s cubic-bezier(.3,1.6,.5,1) both}
+  .btn.next:hover span{transform:translateX(3px)} .btn.next span{transition:transform .15s;display:inline-block}
+  @keyframes pop{from{transform:scale(.85);opacity:0}to{transform:none;opacity:1}}
+  .ring .arc{animation:ring .8s cubic-bezier(.2,.7,.3,1) both}
+  @keyframes ring{from{stroke-dashoffset:var(--c)}}
+  .ring b{animation:pop .4s .35s both}
+  .toast{animation:toast .3s cubic-bezier(.2,.7,.3,1)}
+  .toast.out{transition:opacity .3s,transform .3s;opacity:0;transform:translate(-50%,8px)}
+  @keyframes toast{from{transform:translate(-50%,14px);opacity:0}}
+  .mbar>*{animation:bar .7s cubic-bezier(.2,.7,.3,1) both;transform-origin:left}
+  @keyframes bar{from{transform:scaleX(0)}}
+  .tile{animation:rise .35s both}
 }
 </style>
 
@@ -584,29 +619,83 @@ function renderPractice() {
   wireMic(mic, ans, partial);
   const fbBtn = el("button", { class: "btn", type: "button", "data-ai": "", hidden: aiOff, onclick: () => getFeedback(ans.value) }, "Get feedback from Claude");
   const revealBtn = el("button", { class: "btn primary", type: "button", onclick: () => { revealed = true; renderPractice(); } }, "Show key points");
-  const skipBtn = el("button", { class: "btn", type: "button", onclick: () => { const id = current.id; current = pickNext(id) || current; revealed = false; fbState = null; renderPractice(); } }, "Skip");
+  const answered = revealed || !!fbState?.result;
+  const nextBtn = () => el("button", { class: "btn primary next", type: "button", onclick: nextQuestion }, "Next question ", el("span", { "aria-hidden": "true", text: "→" }));
+  const skipBtn = answered ? nextBtn() : el("button", { class: "btn", type: "button", onclick: () => { const id = current.id; current = pickNext(id) || current; revealed = false; fbState = null; renderPractice(); } }, "Skip");
+  const hint = revealed ? "Keys 1-4 grade · N next" : answered ? "N next · Space shows key points" : "Space shows key points";
 
   const kids = [
     el("div", { class: "meta" }, el("span", { class: "tag", text: TOPICS[b.t] }), diffEl(b.d), el("span", { class: "boxlbl", text: boxLabel(b.id) })),
     el("div", { class: "qtext", text: b.q }),
     el("div", {}, el("label", { for: "ansBox" }, "Your answer ", el("span", { class: "muted", style: "font-weight:400", text: "(optional, type or dictate)" })), ans, partial),
-    el("div", { class: "row" }, mic, fbBtn, revealed ? null : revealBtn, el("span", { style: "flex:1" }), skipBtn, el("span", { class: "hint", text: revealed ? "Keys 1-4 grade" : "Space shows key points" }))
+    el("div", { class: "row" }, mic, fbBtn, revealed ? null : revealBtn, el("span", { style: "flex:1" }), skipBtn, el("span", { class: "hint", text: hint }))
   ];
   if (fbState?.loading || fbState?.result || fbState?.error) kids.push(feedbackPanel());
   if (revealed) {
-    kids.push(el("div", { class: "panel" }, el("h3", { text: "Key points" }), el("ul", { class: "kp" }, b.a.map(x => el("li", { text: x }))), b.code ? el("pre", { class: "code", text: b.code }) : null));
+    kids.push(el("div", { class: "panel kpp" }, el("h3", { text: "Key points" }), el("ul", { class: "kp" }, b.a.map(x => el("li", { text: x }))), b.code ? el("pre", { class: "code", text: b.code }) : null));
     kids.push(el("div", { class: "panel" }, el("h3", { text: "How did you do?" }), el("div", { class: "grades" }, GRADES.map((g, i) => el("button", { class: "grade " + g.c, type: "button", onclick: () => doGrade(i) }, el("b", { text: g.k }), el("span", { text: "next in " + fmtDays(nextFor(b.id, i).days) }), el("kbd", { text: String(i + 1) }))))));
+  }
+  if (answered) {
+    const sc = fbState?.result ? clamp5(fbState.result.score) : 0;
+    const note = sc ? "Next grades this card " + GRADES[SCORE_TO_GRADE[sc]].k + " from Claude's " + sc + "/5" + (revealed ? ", or pick a grade above." : ".") : "Pick a grade above to schedule this card, or move on without grading.";
+    kids.push(el("div", { class: "next-row" }, el("span", { class: "hint", text: note }), nextBtn()));
   }
   host.replaceChildren(el("article", { class: "card", "aria-label": "Practice card" }, kids));
   samplePromise.then(s => { if (!s) disableAI(); });
 }
-function doGrade(i) { if (!current) return; grade(current.id, i); const id = current.id; current = pickNext(id); revealed = false; fbState = null; renderPractice(); window.scrollTo({ top: 0 }); }
+const SCORE_TO_GRADE = { 1: 0, 2: 0, 3: 1, 4: 2, 5: 3 };
+const GRADE_MSG = ["Back in 10 minutes. It'll stick next time.", "Noted as hard. Next review in ", "Nice. Next review in ", "Easy! See you in "];
+const reduceMotion = () => window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches;
+let toastTimer = null;
+function showToast(msg, tone) {
+  document.querySelectorAll(".toast").forEach(t => t.remove()); clearTimeout(toastTimer);
+  const t = el("div", { class: "toast " + (tone || ""), role: "status" }, el("i"), el("span", { text: msg }));
+  document.body.append(t);
+  toastTimer = setTimeout(() => { t.classList.add("out"); setTimeout(() => t.remove(), 320); }, 2600);
+}
+function confetti() {
+  if (reduceMotion()) return;
+  let c = $("#fx"); if (!c) { c = el("canvas", { id: "fx", "aria-hidden": "true" }); document.body.append(c); }
+  const dpr = window.devicePixelRatio || 1, W = innerWidth, H = innerHeight; c.width = W * dpr; c.height = H * dpr;
+  const g = c.getContext("2d"); g.scale(dpr, dpr);
+  const cs = getComputedStyle(document.documentElement), cols = ["--accent", "--good", "--warn", "--bad", "--mark"].map(v => cs.getPropertyValue(v).trim() || "#2f4bd8");
+  const ps = Array.from({ length: 120 }, () => ({ x: W / 2 + (Math.random() - .5) * 80, y: H * .45, vx: (Math.random() - .5) * 13, vy: -Math.random() * 13 - 4, r: Math.random() * 6.28, vr: (Math.random() - .5) * .3, w: 5 + Math.random() * 5, h: 3 + Math.random() * 4, c: cols[Math.floor(Math.random() * cols.length)] }));
+  const t0 = performance.now();
+  (function frame(t) {
+    g.clearRect(0, 0, W, H); const life = (t - t0) / 1600;
+    for (const p of ps) { p.vy += .35; p.vx *= .99; p.x += p.vx; p.y += p.vy; p.r += p.vr; g.save(); g.globalAlpha = Math.max(0, 1 - life); g.translate(p.x, p.y); g.rotate(p.r); g.fillStyle = p.c; g.fillRect(-p.w / 2, -p.h / 2, p.w, p.h); g.restore(); }
+    if (life < 1) requestAnimationFrame(frame); else c.remove();
+  })(t0);
+}
+function moveOn(id) { current = pickNext(id); revealed = false; fbState = null; renderPractice(); window.scrollTo({ top: 0, behavior: reduceMotion() ? "auto" : "smooth" }); }
+function doGrade(i, source) {
+  if (!current) return; const id = current.id;
+  const prev = state.cards[id], before = prev?.box || 0, wasDue = !!prev && prev.due <= Date.now();
+  const days = nextFor(id, i).days; grade(id, i); const box = state.cards[id].box;
+  const pre = source ? source + ". " : "";
+  if (before < 4 && box >= 4) { showToast(pre + "Mastered! Locked in for " + fmtDays(INTERVALS[box]) + ".", "win"); confetti(); }
+  else if (wasDue && i > 0 && queue().due.length === 0) { showToast(pre + "Due queue cleared! Next review in " + fmtDays(days) + ".", "win"); confetti(); }
+  else showToast(pre + (i === 0 ? GRADE_MSG[0] : GRADE_MSG[i] + fmtDays(days) + "."), "t" + i);
+  moveOn(id);
+}
+function nextQuestion() {
+  if (!current) return;
+  const r = fbState?.result;
+  if (r && r.score) { const sc = clamp5(r.score); doGrade(SCORE_TO_GRADE[sc], "Graded " + GRADES[SCORE_TO_GRADE[sc]].k + " from Claude's " + sc + "/5"); return; }
+  moveOn(current.id);
+}
+function scoreRing(sc) {
+  const R = 26, C = +(2 * Math.PI * R).toFixed(1), off = +(C * (1 - sc / 5)).toFixed(1);
+  const w = el("div", { class: "ring s" + sc, role: "img", "aria-label": "Score " + sc + " out of 5" });
+  w.innerHTML = '<svg viewBox="0 0 64 64"><circle class="trk" cx="32" cy="32" r="' + R + '" fill="none" stroke-width="6"/><circle class="arc" cx="32" cy="32" r="' + R + '" fill="none" stroke-width="6" stroke-dasharray="' + C + '" stroke-dashoffset="' + off + '" style="--c:' + C + '"/></svg><b>' + sc + '<small>/5</small></b>';
+  return w;
+}
 function feedbackPanel() {
   const p = el("div", { class: "fb", "aria-live": "polite" });
   if (fbState.loading) { p.append(el("div", { class: "muted", text: "Claude is reading your answer…" }), el("div", {}, el("button", { class: "btn small", type: "button", onclick: () => fbCtl?.abort() }, "Stop"))); return p; }
   if (fbState.error) { p.append(el("div", { class: "err", text: fbState.error })); return p; }
   const r = fbState.result; const sc = clamp5(r.score);
-  p.append(el("div", { class: "score" }, el("span", { class: "num", text: sc + "/5" }), pips(sc), el("span", { text: String(r.verdict || "") })));
+  p.append(el("div", { class: "score" }, scoreRing(sc), el("div", { style: "display:grid;gap:2px" }, el("strong", { text: ["", "Not there yet", "Needs work", "Getting there", "Solid answer", "Strong hire answer"][sc] }), el("span", { class: "muted", text: String(r.verdict || "") }))));
   const ok = arr(r.covered), miss = arr(r.missing);
   if (ok.length || miss.length) p.append(el("div", { class: "cols" }, el("div", { class: "ok" }, el("h4", { text: "You covered" }), el("ul", {}, (ok.length ? ok : ["Nothing substantial yet"]).map(x => el("li", { text: x })))), el("div", { class: "miss" }, el("h4", { text: "Missing or off" }), el("ul", {}, (miss.length ? miss : ["No major gaps"]).map(x => el("li", { text: x }))))));
   if (r.better_answer) p.append(el("div", {}, el("h4", { style: "margin:0 0 4px;font-size:.82rem", text: "A stronger answer" }), el("p", { style: "margin:0;max-width:75ch", text: String(r.better_answer) })));
@@ -651,6 +740,7 @@ document.addEventListener("keydown", e => {
   if (!current) return;
   if (e.key === " " && !revealed) { e.preventDefault(); revealed = true; renderPractice(); }
   else if (revealed && ["1", "2", "3", "4"].includes(e.key)) doGrade(Number(e.key) - 1);
+  else if ((e.key === "n" || e.key === "N" || e.key === "Enter") && (revealed || fbState?.result) && !e.metaKey && !e.ctrlKey && !e.altKey) { e.preventDefault(); nextQuestion(); }
 });
 
 /* ============ mock interview ============ */
@@ -751,6 +841,7 @@ function renderScore(r, s) {
     arr(r.study_next).length ? el("div", { class: "row" }, el("span", { class: "muted", text: "Study next:" }), arr(r.study_next).map(x => el("mark", { text: x }))) : null
   );
   $("#ivScore").replaceChildren(card); card.scrollIntoView({ behavior: "smooth", block: "start" });
+  if (o >= 4) { showToast(o === 5 ? "Outstanding interview! Strong hire territory." : "Great interview! Keep that momentum.", "win"); confetti(); }
 }
 
 /* ============ progress ============ */
