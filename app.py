@@ -13,8 +13,10 @@ from datetime import datetime
 import streamlit as st
 
 import core
+import ui
 
 st.set_page_config(page_title="Interview Loop", page_icon="🎯", layout="wide")
+ui.inject_css()
 
 
 # ---------------------------------------------------------------- data + state
@@ -61,8 +63,7 @@ def secret_key() -> str:
 # ---------------------------------------------------------------- sidebar
 
 with st.sidebar:
-    st.title("Interview Loop")
-    st.caption("DS · ML interview practice")
+    ui.brand(progress.streak())
     page = st.radio("Section", ["Practice", "Mock interview", "Progress", "Question bank"], label_visibility="collapsed")
     st.divider()
 
@@ -87,6 +88,12 @@ with st.sidebar:
     if SESSION_MODE:
         st.caption("Your progress lasts until you close this tab. Download a backup from **Progress** to keep it.")
 
+# One-shot celebration queued by the previous run (toasts and balloons don't survive st.rerun).
+if flash := ss.pop("flash", None):
+    st.toast(flash["msg"], icon=flash.get("icon"))
+    if flash.get("party"):
+        st.balloons()
+
 
 def client():
     return core.make_client(api_key)
@@ -100,13 +107,21 @@ def pick_card(skip: str | None = None) -> None:
     ss.revealed = False
 
 
-def render_feedback(fb) -> None:
+GRADE_FLASH = [
+    ("Back in 10 minutes. You've got this.", "🔁"),
+    ("Tough one. See you in {t}.", "💪"),
+    ("Nice! Next review in {t}.", "✅"),
+    ("Easy! Pushed out to {t}.", "🚀"),
+]
+
+
+def render_feedback(fb, qid: str) -> None:
     if isinstance(fb, str):
         st.error(fb)
         return
     score = core.clamp5(fb.score)
-    with st.container(border=True):
-        st.markdown(f"**{score}/5** {'●' * score}{'○' * (5 - score)}  {fb.verdict}")
+    with st.container(border=True, key=f"fb_{qid}_{score}"):
+        ui.score_ring(score, f"{score}/5", fb.verdict)
         c1, c2 = st.columns(2)
         with c1:
             st.markdown(":green[**You covered**]")
@@ -120,8 +135,7 @@ def render_feedback(fb) -> None:
 
 
 def page_practice() -> None:
-    st.header("Practice cards")
-    st.caption("Answer out loud or in writing, compare with the key points, then grade yourself. Cards you miss come back sooner.")
+    ui.hero("Practice cards", "Answer out loud or in writing, compare with the key points, then grade yourself. Cards you miss come back sooner.")
 
     chosen = st.pills("Topics", list(TOPICS), selection_mode="multi", default=selected_topics(),
                       format_func=lambda k: TOPICS[k], key="topic_pills")
@@ -131,16 +145,16 @@ def page_practice() -> None:
         if ss.card_id and BY_ID[ss.card_id].topic not in chosen:
             ss.card_id = None
     due, fresh = progress.queue(BANK, selected_topics())
-    st.caption(f"**{len(due)}** due · **{len(fresh)}** new · **{len(due) + len(fresh)}** ready to study")
+    ui.queue_chips(len(due), len(fresh))
 
     if ss.card_id is None or BY_ID.get(ss.card_id) is None:
         pick_card()
     if ss.card_id is None:
-        st.success("All caught up. Add more topics above, or run a mock interview.")
+        st.success("All caught up. Add more topics above, or run a mock interview.", icon="🎉")
         return
 
     q = BY_ID[ss.card_id]
-    with st.container(border=True):
+    with st.container(border=True, key=f"card_{q.id}"):
         st.caption(f"{TOPICS[q.topic].upper()} · {core.DIFFICULTY_LABEL[q.difficulty]} · {progress.status(q.id)}")
         st.subheader(q.question)
         answer = st.text_area("Your answer (optional)", key=f"ans_{q.id}", height=140,
@@ -154,7 +168,10 @@ def page_practice() -> None:
             else:
                 with st.spinner("Claude is reading your answer…"):
                     try:
-                        ss.feedback[q.id] = core.grade_answer(client(), q, TOPICS[q.topic], answer, progress.level)
+                        fb = core.grade_answer(client(), q, TOPICS[q.topic], answer, progress.level)
+                        ss.feedback[q.id] = fb
+                        if core.clamp5(fb.score) == 5:
+                            st.balloons()
                     except core.ClaudeError as e:
                         ss.feedback[q.id] = str(e)
         if c2.button("Show key points", type="primary", disabled=ss.revealed, use_container_width=True):
@@ -164,34 +181,43 @@ def page_practice() -> None:
             st.rerun()
 
         if q.id in ss.feedback:
-            render_feedback(ss.feedback[q.id])
+            render_feedback(ss.feedback[q.id], q.id)
 
         if ss.revealed:
-            st.markdown("**Key points**")
-            st.markdown("\n".join(f"- {k}" for k in q.key_points))
-            if q.code:
-                st.code(q.code, language="sql" if q.topic == "sql" else "python")
+            with st.container(key=f"kp_{q.id}"):
+                st.markdown("**Key points**")
+                st.markdown("\n".join(f"- {k}" for k in q.key_points))
+                if q.code:
+                    st.code(q.code, language="sql" if q.topic == "sql" else "python")
             st.markdown("**How did you do?**")
-            cols = st.columns(4)
-            card = progress.cards.get(q.id, {"box": 0})
-            for g, (col, label) in enumerate(zip(cols, core.GRADES)):
-                _, days = core.next_box(card["box"], g)
-                if col.button(f"{label}\n\nnext in {core.fmt_interval(days)}", key=f"g{g}", use_container_width=True):
-                    progress.grade(q.id, g)
-                    save()
-                    ss.feedback.pop(q.id, None)
-                    pick_card(skip=q.id)
-                    st.rerun()
+            with st.container(key="grades"):
+                cols = st.columns(4)
+                card = progress.cards.get(q.id, {"box": 0})
+                for g, (col, label) in enumerate(zip(cols, core.GRADES)):
+                    _, days = core.next_box(card["box"], g)
+                    if col.button(f"**{label}**  \n:small[next in {core.fmt_interval(days)}]", key=f"g{g}", use_container_width=True):
+                        before = card["box"]
+                        progress.grade(q.id, g)
+                        save()
+                        after = progress.cards[q.id]["box"]
+                        if before < core.MASTERED_BOX <= after:
+                            ss.flash = {"msg": "Card mastered! It won't come back for weeks.", "icon": "🏆", "party": True}
+                        else:
+                            msg, icon = GRADE_FLASH[g]
+                            ss.flash = {"msg": msg.format(t=core.fmt_interval(days)), "icon": icon}
+                        ss.feedback.pop(q.id, None)
+                        pick_card(skip=q.id)
+                        st.rerun()
 
 
 # ---------------------------------------------------------------- mock interview
 
 def render_scorecard(sc: core.Scorecard, setup: dict) -> None:
-    with st.container(border=True):
+    with st.container(border=True, key=f"sc_{id(sc)}"):
         st.subheader("Scorecard")
-        c1, c2 = st.columns([1, 3])
-        c1.metric("Overall", f"{core.clamp5(sc.overall)}/5")
-        c2.markdown(f"**{sc.hire_signal}**  \n{setup['role']} · {core.ROUNDS[setup['round']][0]} · {setup['level']}")
+        overall = core.clamp5(sc.overall)
+        ui.score_ring(overall, sc.hire_signal,
+                      f"{setup['role']} · {core.ROUNDS[setup['round']][0]} · {setup['level']}", size=104)
         st.write(sc.summary)
         dcols = st.columns(max(1, len(sc.dimensions)))
         for col, d in zip(dcols, sc.dimensions):
@@ -209,8 +235,7 @@ def render_scorecard(sc: core.Scorecard, setup: dict) -> None:
 
 
 def page_interview() -> None:
-    st.header("Mock interview")
-    st.caption("Claude plays the interviewer: one question at a time, with follow-ups when your answer is thin. End the round to get a scorecard.")
+    ui.hero("Mock interview", "Claude plays the interviewer: one question at a time, with follow-ups when your answer is thin. End the round to get a scorecard.")
     if not ai_ready:
         st.warning("Add your Anthropic API key in the sidebar to run a mock interview.")
         return
@@ -245,10 +270,23 @@ def page_interview() -> None:
 
     if iv["pending"]:
         with st.chat_message("assistant"):
+            typing = st.empty()
+            typing.markdown(ui.TYPING, unsafe_allow_html=True)
+
+            def reply():
+                first = True
+                for chunk in core.stream_interviewer(client(), iv["system"], iv["turns"]):
+                    if first:
+                        typing.empty()  # swap the bouncing dots for the real words
+                        first = False
+                    yield chunk
+
             try:
-                text = st.write_stream(core.stream_interviewer(client(), iv["system"], iv["turns"]))
+                text = st.write_stream(reply())
+                typing.empty()
                 iv["turns"].append({"role": "assistant", "content": text if isinstance(text, str) else "".join(text)})
             except core.ClaudeError as e:
+                typing.empty()
                 st.error(str(e))
                 if iv["turns"][-1]["role"] == "user" and len(iv["turns"]) > 1:
                     # put the unanswered message back so the user can resend it
@@ -268,6 +306,9 @@ def page_interview() -> None:
                     "study": sc.study_next[:6],
                 })
                 save()
+                if core.clamp5(sc.overall) >= 4:
+                    st.balloons()
+                    st.toast(f"{sc.hire_signal}! Strong round.", icon="🎉")
             except core.ClaudeError as e:
                 st.error(str(e))
     if c2.button("New interview"):
@@ -290,8 +331,7 @@ def page_interview() -> None:
 # ---------------------------------------------------------------- progress
 
 def page_progress() -> None:
-    st.header("Progress")
-    st.caption(f"A card counts as mastered once it reaches box {core.MASTERED_BOX} (a two-week interval).")
+    ui.hero("Progress", f"A card counts as mastered once it reaches box {core.MASTERED_BOX} (a two-week interval).")
     cards = progress.cards.values()
     reviews = sum(c.get("seen", 0) for c in cards)
     mastered = sum(1 for c in cards if c["box"] >= core.MASTERED_BOX)
@@ -306,11 +346,14 @@ def page_progress() -> None:
     cols[4].metric("Avg mock score", avg)
 
     st.subheader("Mastery by topic")
+    rows = []
     for key, name in TOPICS.items():
         qs = [q for q in BANK if q.topic == key]
         m = sum(1 for q in qs if progress.cards.get(q.id, {}).get("box", 0) >= core.MASTERED_BOX)
         learning = sum(1 for q in qs if q.id in progress.cards) - m
-        st.progress(m / len(qs), text=f"{name}: {m}/{len(qs)} mastered, {learning} learning")
+        rows.append((name, m, learning, len(qs)))
+    ui.mastery_bars(rows)
+    st.caption("Solid bar: mastered · light bar: learning")
 
     st.subheader("Mock interview history")
     if not progress.sessions:
@@ -349,7 +392,7 @@ def page_progress() -> None:
 # ---------------------------------------------------------------- question bank
 
 def page_bank() -> None:
-    st.header("Question bank")
+    ui.hero("Question bank", f"All {len(BANK)} questions with their key points. Search, browse, or send any card to practice.")
     c1, c2 = st.columns([3, 1])
     query = c1.text_input("Search", placeholder="e.g. window function, p-value, LoRA").strip().lower()
     topic = c2.selectbox("Topic", ["", *TOPICS], format_func=lambda k: TOPICS.get(k, "All topics"))
