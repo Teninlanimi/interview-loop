@@ -332,7 +332,7 @@ details.item .body{padding:14px;display:grid;gap:12px}
         </select></div>
       <div class="row" style="gap:10px">
         <div style="flex:1;min-width:120px"><label for="ivLevel">Level</label>
-          <select id="ivLevel"><option>Intern / new grad</option><option selected>Mid-level</option><option>Senior</option><option>Staff</option></select></div>
+          <select id="ivLevel"><option selected>Intern / new grad</option><option>Mid-level</option><option>Senior</option><option>Staff</option></select></div>
         <div style="width:110px"><label for="ivN">Questions</label>
           <select id="ivN"><option>3</option><option selected>5</option><option>8</option></select></div>
       </div>
@@ -523,7 +523,7 @@ const arr = v => Array.isArray(v) ? v.map(String).filter(Boolean) : [];
 
 /* ============ state + storage ============ */
 const LS_KEY = "interview-loop-v1";
-const blank = () => ({ v: 1, cards: {}, sessions: [], log: {}, prefs: { topics: Object.keys(TOPICS), level: "Mid-level" } });
+const blank = () => ({ v: 1, cards: {}, sessions: [], log: {}, prefs: { topics: Object.keys(TOPICS), level: "Intern / new grad" } });
 function normalize(d) { const b = blank(); d = d ? JSON.parse(JSON.stringify(d)) : {}; return { ...b, ...d, cards: d.cards || {}, sessions: d.sessions || [], log: d.log || {}, prefs: { ...b.prefs, ...(d.prefs || {}) } }; }
 function lsGet() { try { const s = localStorage.getItem(LS_KEY); return s ? JSON.parse(s) : null; } catch { return null; } }
 function lsSet(v) { try { localStorage.setItem(LS_KEY, JSON.stringify(v)); } catch {} }
@@ -911,9 +911,12 @@ function route() {
   document.querySelectorAll("nav a").forEach(a => a.dataset.v === v ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current"));
   if (v === "practice") renderPractice(); else if (v === "progress") renderProgress(); else if (v === "library") renderLibrary();
 }
-function renderAll() { route(); }
+function syncLevel() { const s = $("#ivLevel"); if ([...s.options].some(o => o.value === state.prefs.level)) s.value = state.prefs.level; }
+$("#ivLevel").addEventListener("change", e => { state.prefs.level = e.target.value; save(); });
+function renderAll() { syncLevel(); route(); }
 window.addEventListener("hashchange", route);
 setBusy(false);
+syncLevel();
 route();
 initCloud();
 </script>

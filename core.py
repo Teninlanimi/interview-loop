@@ -114,7 +114,7 @@ class Progress:
     sessions: list[dict] = field(default_factory=list)  # newest first
     log: dict[str, int] = field(default_factory=dict)  # ISO date -> reviews
     topics: list[str] | None = None  # selected practice topics (None = all)
-    level: str = "Mid-level"
+    level: str = "Intern / new grad"
 
     # -- persistence
     @classmethod
@@ -126,7 +126,7 @@ class Progress:
             sessions=list(raw.get("sessions", [])),
             log=dict(raw.get("log", {})),
             topics=raw.get("topics"),
-            level=raw.get("level", "Mid-level"),
+            level=raw.get("level", "Intern / new grad"),
         )
 
     @classmethod
