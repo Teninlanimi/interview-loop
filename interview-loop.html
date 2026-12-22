@@ -131,6 +131,11 @@ mark{background:var(--mark);color:var(--mark-ink);padding:0 3px;border-radius:3p
 .iv-grid > *{min-width:0}
 .setup{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px;display:grid;gap:14px}
 .setup h2{font-size:1.05rem}
+.keybox{background:var(--surface);border:1px solid var(--line);border-radius:14px;padding:18px;margin-bottom:18px;display:grid;gap:10px}
+.keybox h2{font-size:1.05rem}
+.keybox p{margin:0;max-width:75ch} .keybox a{color:var(--accent)}
+.keybox input[type=password]{flex:1 1 260px;width:auto;border:1px solid var(--line);background:var(--surface-2);border-radius:8px;padding:9px 11px;min-width:0}
+.keybox .remember{display:flex;gap:8px;align-items:center;font-weight:400;margin:0}
 .chat{background:var(--surface);border:1px solid var(--line);border-radius:14px;display:flex;flex-direction:column;min-height:520px}
 .log{flex:1;padding:18px;display:flex;flex-direction:column;gap:14px;overflow-y:auto;max-height:62vh}
 .msg{max-width:85%;padding:11px 14px;border-radius:12px;white-space:pre-wrap;overflow-wrap:anywhere}
@@ -308,6 +313,18 @@ details.item .body{padding:14px;display:grid;gap:12px}
       <p>Claude plays the interviewer: one question at a time, with follow-ups when your answer is thin. End the round to get a scorecard.</p>
     </div>
   </div>
+  <form class="keybox" id="keyForm" hidden>
+    <h2 id="keyTitle">Turn on Claude with your own API key</h2>
+    <div id="keyEntry" style="display:grid;gap:10px">
+      <p class="muted">Mock interviews and answer feedback need an Anthropic API key. Create one at <a href="https://platform.claude.com/settings/keys" target="_blank" rel="noopener">platform.claude.com</a>. API use is billed to that account, separately from a Claude subscription, so set a spending limit there first.</p>
+      <label for="keyInput" style="margin:0">API key</label>
+      <div class="row"><input type="password" id="keyInput" autocomplete="off" spellcheck="false" placeholder="sk-ant-..."><button class="btn primary" type="submit" id="keySave">Check and use key</button></div>
+      <label class="remember"><input type="checkbox" id="keyRemember"> Remember on this device (don't tick this on a shared computer)</label>
+      <p class="hint">Your key stays in this browser and is sent only to Anthropic. Without "Remember", it's forgotten when you close this tab.</p>
+    </div>
+    <div class="row" id="keyActive" hidden><span class="muted" id="keyState"></span><button class="btn small" type="button" id="keyForget">Remove key</button></div>
+    <div class="err" id="keyErr" role="alert"></div>
+  </form>
   <div class="iv-grid">
     <form class="setup" id="ivSetup">
       <h2>Round setup</h2>
@@ -550,11 +567,79 @@ async function initCloud() {
 /* ============ Claude (sample) + dictation ============ */
 const samplePromise = (window.claude && window.claude.use) ? claude.use("sample") : Promise.resolve(null);
 let aiOff = false;
-samplePromise.then(s => { if (!s) disableAI(); });
-function disableAI() { aiOff = true; document.querySelectorAll("[data-ai]").forEach(e => e.hidden = true); const n = $("#ivNote"); if (n) n.textContent = "Claude isn't available in this view, so mock interviews are off. Card practice still works."; const st = $("#ivStart"); if (st) st.disabled = true; }
+const canUseKey = !(window.claude && window.claude.use); /* claude.ai supplies its own access and blocks other hosts */
+const KEY_NAME = "il-api-key", MODEL = "claude-opus-5-6";
+const SDK_URL = "https://cdn.jsdelivr.net/npm/@anthropic-ai/sdk@1.17.0/+esm"; /* loaded only once there is a key */
+let apiKey = "";
+if (canUseKey) { try { apiKey = sessionStorage.getItem(KEY_NAME) || localStorage.getItem(KEY_NAME) || ""; } catch {} }
+let sdkPromise = null;
+function loadSDK() { if (!sdkPromise) sdkPromise = import(SDK_URL).then(m => m.default).catch(() => { sdkPromise = null; throw { code: "offline" }; }); return sdkPromise; }
+async function makeClient(key) { const Anthropic = await loadSDK(); return { Anthropic, client: new Anthropic({ apiKey: key, dangerouslyAllowBrowser: true }) }; }
+function keyError(Anthropic, e) {
+  if (e && e.code && !(e instanceof Error)) return e; /* already one of ours */
+  const detail = e?.error?.error?.message || "";
+  if (e instanceof Anthropic.APIUserAbortError || e?.name === "AbortError") return { code: "cancelled" };
+  if (e instanceof Anthropic.AuthenticationError) return { code: "bad_key" };
+  if (e instanceof Anthropic.RateLimitError) return { code: "rate_limited" };
+  if (e instanceof Anthropic.APIConnectionError) return { code: "offline" };
+  if (e instanceof Anthropic.APIError && e.status >= 500) return { code: "overloaded" };
+  return { code: "api", detail };
+}
+/* Same shape as claude.ai's sample(): call it for text, or .json() for an object. */
+async function keySample(input, { signal, effort = "medium", onText } = {}) {
+  const { Anthropic, client } = await makeClient(apiKey);
+  let text = "";
+  try {
+    const stream = client.beta.messages.stream({
+      model: MODEL, max_tokens: 16000, cache_control: { type: "ephemeral" }, output_config: { effort },
+      betas: ["server-side-fallback-2026-07-01"], fallbacks: "default",
+      messages: typeof input === "string" ? [{ role: "user", content: input }] : input
+    }, { signal });
+    stream.on("text", d => { text += d; onText?.({ text }); });
+    const msg = await stream.finalMessage();
+    if (msg.stop_reason === "refusal") throw { code: "refused" };
+    return { text: msg.content.filter(b => b.type === "text").map(b => b.text).join("") || text };
+  } catch (e) { const err = keyError(Anthropic, e); throw err.code === "refused" ? err : { ...err, text }; }
+}
+keySample.json = async (prompt, opts) => {
+  const { text } = await keySample(prompt, opts);
+  try { return JSON.parse(text.slice(text.indexOf("{"), text.lastIndexOf("}") + 1)); } catch { throw { code: "invalid_json" }; }
+};
+async function getSample() { return (await samplePromise) || (canUseKey && apiKey ? keySample : null); }
+function enableAI() {
+  aiOff = false; document.querySelectorAll("[data-ai]").forEach(e => e.hidden = false); document.querySelectorAll("[data-ai-off]").forEach(e => e.hidden = true);
+  $("#ivNote").textContent = "Each message is billed to your API key."; $("#ivStart").disabled = iv.busy;
+}
+function paintKey() {
+  $("#keyForm").hidden = !canUseKey; $("#keyEntry").hidden = !!apiKey; $("#keyActive").hidden = !apiKey;
+  $("#keyTitle").textContent = apiKey ? "Claude is on" : "Turn on Claude with your own API key";
+  $("#keyState").textContent = apiKey ? "Using your key ending in " + apiKey.slice(-4) + "." : "";
+}
+getSample().then(s => { if (!s) disableAI(); else if (s === keySample) enableAI(); });
+$("#keyForm").addEventListener("submit", async e => {
+  e.preventDefault(); const key = $("#keyInput").value.trim(), err = $("#keyErr"), btn = $("#keySave"); err.textContent = "";
+  if (!key.startsWith("sk-ant-")) { err.textContent = "That doesn't look like an Anthropic API key. It should start with sk-ant-."; return; }
+  btn.disabled = true; btn.textContent = "Checking…";
+  try {
+    const { Anthropic, client } = await makeClient(key);
+    try { await client.models.list({ limit: 1 }); } catch (x) { throw keyError(Anthropic, x); }
+    apiKey = key; $("#keyInput").value = "";
+    try { ($("#keyRemember").checked ? localStorage : sessionStorage).setItem(KEY_NAME, key); } catch {}
+    paintKey(); enableAI(); showToast("Claude is on. Mock interviews and feedback are ready.", "win");
+  } catch (x) { err.textContent = aiError(x); }
+  finally { btn.disabled = false; btn.textContent = "Check and use key"; }
+});
+$("#keyForget").addEventListener("click", () => {
+  iv.ctl?.abort(); fbCtl?.abort(); apiKey = ""; try { sessionStorage.removeItem(KEY_NAME); localStorage.removeItem(KEY_NAME); } catch {}
+  $("#keyRemember").checked = false; paintKey(); disableAI(); showToast("Key removed from this browser.");
+});
+function disableAI() { aiOff = true; document.querySelectorAll("[data-ai]").forEach(e => e.hidden = true); document.querySelectorAll("[data-ai-off]").forEach(e => e.hidden = !canUseKey); const n = $("#ivNote"); if (n) n.textContent = canUseKey ? "Add your API key above to start a mock interview. Card practice works without one." : "Claude isn't available in this view, so mock interviews are off. Card practice still works."; const st = $("#ivStart"); if (st) st.disabled = true; }
 function aiError(e) {
   const c = e && e.code;
   if (["not_granted", "sampling_disabled", "not_declared", "capability_disabled", "capability_removed"].includes(c)) { disableAI(); return "Claude isn't available on this page, so AI feedback is off. You can still practice with the key points."; }
+  if (c === "bad_key") return "Anthropic didn't accept that API key. Check that you copied all of it and that it hasn't been deleted.";
+  if (c === "overloaded") return "Claude is busy right now. Try again in a minute.";
+  if (c === "api") return "Claude returned an error" + (e.detail ? ": " + e.detail : ". Try again in a little while.");
   if (c === "rate_limited") return "You've hit a usage limit. Try again in a little while.";
   if (c === "session_expired") return "Your session expired. Sign in again, then retry.";
   if (c === "refused") return "Claude couldn't respond to that. Try rephrasing your answer.";
@@ -644,6 +729,7 @@ function renderPractice() {
   const mic = el("button", { class: "btn mic", type: "button", hidden: true, "aria-label": "Dictate answer" });
   wireMic(mic, ans, partial);
   const fbBtn = el("button", { class: "btn", type: "button", "data-ai": "", hidden: aiOff, onclick: () => getFeedback(ans.value) }, "Get feedback from Claude");
+  const keyLink = el("a", { class: "btn", href: "#interview", "data-ai-off": "", hidden: !(aiOff && canUseKey) }, "Turn on Claude feedback");
   const revealBtn = el("button", { class: "btn primary", type: "button", onclick: () => { revealed = true; renderPractice(); } }, "Show key points");
   const answered = revealed || !!fbState?.result;
   const nextBtn = () => el("button", { class: "btn primary next", type: "button", onclick: nextQuestion }, "Next question ", el("span", { "aria-hidden": "true", text: "→" }));
@@ -654,7 +740,7 @@ function renderPractice() {
     el("div", { class: "meta" }, el("span", { class: "tag", text: TOPICS[b.t] }), diffEl(b.d), el("span", { class: "boxlbl", text: boxLabel(b.id) })),
     el("div", { class: "qtext", text: b.q }),
     el("div", {}, el("label", { for: "ansBox" }, "Your answer ", el("span", { class: "muted", style: "font-weight:400", text: "(optional, type or dictate)" })), ans, partial),
-    el("div", { class: "row" }, mic, fbBtn, revealed ? null : revealBtn, el("span", { style: "flex:1" }), skipBtn, el("span", { class: "hint", text: hint }))
+    el("div", { class: "row" }, mic, fbBtn, keyLink, revealed ? null : revealBtn, el("span", { style: "flex:1" }), skipBtn, el("span", { class: "hint", text: hint }))
   ];
   if (fbState?.loading || fbState?.result || fbState?.error) kids.push(feedbackPanel());
   if (revealed) {
@@ -667,7 +753,7 @@ function renderPractice() {
     kids.push(el("div", { class: "next-row" }, el("span", { class: "hint", text: note }), nextBtn()));
   }
   host.replaceChildren(el("article", { class: "card", "aria-label": "Practice card" }, kids));
-  samplePromise.then(s => { if (!s) disableAI(); });
+  getSample().then(s => { if (!s) disableAI(); });
 }
 const SCORE_TO_GRADE = { 1: 0, 2: 0, 3: 1, 4: 2, 5: 3 };
 const GRADE_MSG = ["Back in 10 minutes. It'll stick next time.", "Noted as hard. Next review in ", "Nice. Next review in ", "Easy! See you in "];
@@ -731,7 +817,7 @@ function feedbackPanel() {
 async function getFeedback(answer) {
   answer = (answer || "").trim();
   if (!answer) { fbState = { ...(fbState || {}), error: "Write or dictate an answer first, then ask for feedback.", result: null, loading: false }; renderPractice(); return; }
-  const sample = await samplePromise; if (!sample) { disableAI(); return; }
+  const sample = await getSample(); if (!sample) { disableAI(); return; }
   const b = current; fbCtl?.abort(); fbCtl = new AbortController();
   fbState = { draft: answer, loading: true }; renderPractice();
   const prompt = `You are a senior interviewer for data science and machine learning roles, grading one answer from a candidate targeting a ${state.prefs.level} role.
@@ -801,7 +887,7 @@ function addMsg(role, text) {
 }
 function setBusy(b) { iv.busy = b; $("#ivSend").disabled = b; $("#ivEnd").disabled = b || iv.turns.filter(t => t.role === "user").length < 2; $("#ivStop").hidden = !b; $("#ivStart").disabled = b || aiOff; }
 async function ask() {
-  const sample = await samplePromise; if (!sample) { disableAI(); return; }
+  const sample = await getSample(); if (!sample) { disableAI(); return; }
   iv.ctl = new AbortController(); setBusy(true); $("#ivErr").textContent = "";
   const body = addMsg("assistant", ""); body.textContent = "Thinking…"; body.classList.add("muted");
   try {
@@ -833,7 +919,7 @@ $("#ivInput").addEventListener("keydown", e => { if (e.key === "Enter" && (e.ctr
 $("#ivStop").addEventListener("click", () => iv.ctl?.abort());
 wireMic($("#ivMic"), $("#ivInput"), $("#ivPartial"));
 $("#ivEnd").addEventListener("click", async () => {
-  if (iv.busy) return; const sample = await samplePromise; if (!sample) return;
+  if (iv.busy) return; const sample = await getSample(); if (!sample) return;
   const s = iv.setup; const transcript = iv.turns.slice(1).map(t => (t.role === "assistant" ? "INTERVIEWER: " : "CANDIDATE: ") + t.content).join("\n\n");
   iv.ctl = new AbortController(); setBusy(true); $("#ivErr").textContent = "";
   const host = $("#ivScore"); host.replaceChildren(el("div", { class: "scorecard" }, el("div", { class: "muted", text: "Writing your scorecard… this can take up to a minute." })));
@@ -916,6 +1002,7 @@ $("#ivLevel").addEventListener("change", e => { state.prefs.level = e.target.val
 function renderAll() { syncLevel(); route(); }
 window.addEventListener("hashchange", route);
 setBusy(false);
+paintKey();
 syncLevel();
 route();
 initCloud();

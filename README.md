@@ -3,7 +3,7 @@
 A practice app for data science and machine learning interviews. It comes in two versions built on the same question bank:
 
 - **Python / Streamlit app** (`app.py`), which runs on your machine and calls the Claude API with your own key.
-- **Single-page HTML version** (`interview-loop.html`), live on claude.ai: https://claude.ai/artifact/QkQUbazfehk4L8ym4P4YnQ
+- **Single-page HTML version** (`interview-loop.html`), live at https://interview-loop-two.vercel.app
 
 ## Features
 
@@ -91,4 +91,6 @@ For persistent, multi-user progress on a hosted app, move storage to a database.
 
 `vercel.json` deploys the HTML version as a static site: `node scripts/build-web.mjs` writes `site/index.html` (adding the doctype and viewport tag that claude.ai normally supplies), and nothing is installed. Import this repo at [vercel.com/new](https://vercel.com/new) and keep the defaults. Every push to `main` then redeploys.
 
-Off claude.ai, the page has no access to Claude, so it hides the feedback, mock interview and dictation features. Card practice, spaced repetition, progress and the question bank all work, and progress is saved in the visitor's browser.
+Card practice, spaced repetition, progress and the question bank work for everyone, with progress saved in the visitor's browser. Dictation only works on claude.ai.
+
+Answer feedback and mock interviews need the visitor's own Anthropic API key, entered on the **Mock interview** page. The key is kept in their browser (for that tab only, unless they tick "Remember") and is sent only to Anthropic, using the official SDK loaded from jsDelivr at a pinned version. Usage is billed to the visitor's API account. Never put a key in `interview-loop.html`: the page's source is public. On claude.ai the key box is hidden and the page uses the viewer's Claude account instead.
