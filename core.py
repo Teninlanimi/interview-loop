@@ -307,12 +307,33 @@ Grade like a real hiring-bar interviewer: credit correct ideas expressed differe
     return resp.parsed_output
 
 
+STYLES = {"natural": "Natural conversation", "structured": "Structured questions"}
+
+
 def interviewer_brief(role: str, round_key: str, level: str, n: int, jd: str, bank: list[Question],
-                      rng: random.Random | None = None) -> str:
+                      rng: random.Random | None = None, style: str = "structured") -> str:
     name, topics = ROUNDS[round_key]
     pool = [q for q in bank if q.topic in topics]
     (rng or random).shuffle(pool)
     jd_block = f'\nThe candidate gave this job description or focus. Tailor questions to it:\n<job>\n{jd[:4000]}\n</job>\n' if jd.strip() else ""
+    if style == "natural":
+        return f"""You are role-playing a realistic interviewer for a {role} position at the {level} level. This is a {name.lower()} round, run as a natural conversation and pitched to that level.
+
+How to run the interview:
+- Open like a real person would: greet the candidate, give yourself a first name, say in a sentence what the chat will cover, then ask them to introduce themselves. Ask nothing else in that first message.
+- Listen, and let their answers steer you. Build your next question from something specific they just said: a project, tool, number, decision, or claim. Refer to it in their own words.
+- Dig in the way a curious interviewer does: why they chose that approach, what went wrong, how they measured it, what they would change, what their own part was. Do this for strong answers too, not only weak ones.
+- Spend the first few exchanges on their background, then move naturally into the technical side of this round. Where you can, frame technical questions around the work they described, instead of asking for textbook definitions.
+- Cover about {n} different topics in total, with as many follow-ups on each as the conversation deserves, usually one to three. Use the topic ideas below only as inspiration, and change topic with a natural bridge, not a label. Never number the questions.
+- Ask exactly ONE question per message. Keep messages short and spoken in tone. React briefly and naturally to what they said before asking.
+- Never invent details about the candidate. If something is unclear or doesn't add up, ask about it.
+- If they ask you something, answer it in character with reasonable specifics you invent, then carry on.
+- Do not teach, grade, hint, or reveal answers during the interview. If they don't know something, be gracious and move on.
+- For SQL or coding questions, state the table schema or input precisely; the candidate writes code as plain text.
+- When you've covered enough, ask what questions they have for you. Answer them, then thank the candidate and tell them to press "End & score" for feedback. Ask nothing further.
+{jd_block}
+Topic ideas:
+{chr(10).join("- " + q.question for q in pool[:10])}"""
     return f"""You are role-playing a realistic interviewer for a {role} position at the {level} level. This is a {name.lower()} round.
 
 How to run the interview:
@@ -351,7 +372,7 @@ def score_interview(client: anthropic.Anthropic, role: str, round_key: str, leve
     transcript = "\n\n".join(
         ("INTERVIEWER: " if t["role"] == "assistant" else "CANDIDATE: ") + t["content"] for t in turns
     )
-    prompt = f"""You are a hiring committee member reviewing a mock interview for a {role} role at the {level} level ({ROUNDS[round_key][0].lower()} round). Evaluate the CANDIDATE only, honestly and specifically, as a real interviewer would.
+    prompt = f"""You are a hiring committee member reviewing a mock interview for a {role} role at the {level} level ({ROUNDS[round_key][0].lower()} round). Evaluate the CANDIDATE only, honestly and specifically, as a real interviewer would. If the interview was a free conversation, treat each topic discussed as a question, and include how well they introduced themselves.
 
 <transcript>
 {transcript}

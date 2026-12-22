@@ -270,7 +270,7 @@ def render_scorecard(sc: core.Scorecard, setup: dict) -> None:
 
 
 def page_interview() -> None:
-    ui.hero("Mock interview", "Claude plays the interviewer: one question at a time, with follow-ups when your answer is thin. End the round to get a scorecard.")
+    ui.hero("Mock interview", "Claude plays the interviewer. Introduce yourself, and it follows up on what you say, or choose structured questions. End the round to get a scorecard.")
     if not ai_ready:
         st.warning("Add your Anthropic API key in the sidebar to run a mock interview.")
         return
@@ -280,15 +280,18 @@ def page_interview() -> None:
         with st.form("setup"):
             role = st.selectbox("Role", core.ROLES)
             round_key = st.selectbox("Round", list(core.ROUNDS), format_func=lambda k: core.ROUNDS[k][0])
+            style = st.radio("Interview style", list(core.STYLES), format_func=core.STYLES.get, horizontal=True,
+                             help="Natural: introduce yourself, and the interviewer follows up on what you say. "
+                                  "Structured: a set number of numbered questions.")
             c1, c2 = st.columns(2)
             lvl = c1.selectbox("Level", core.LEVELS, index=core.LEVELS.index(progress.level))
-            n = c2.selectbox("Main questions", [3, 5, 8], index=1)
+            n = c2.selectbox("Questions or topics", [3, 5, 8], index=1)
             jd = st.text_area("Company or job description (optional)",
                               placeholder='Paste a job description, or a focus like "fintech, fraud models, heavy SQL"')
             if st.form_submit_button("Start interview", type="primary"):
                 ss.iv = {
-                    "setup": {"role": role, "round": round_key, "level": lvl, "n": n},
-                    "system": core.interviewer_brief(role, round_key, lvl, n, jd, BANK),
+                    "setup": {"role": role, "round": round_key, "level": lvl, "n": n, "style": style},
+                    "system": core.interviewer_brief(role, round_key, lvl, n, jd, BANK, style=style),
                     "turns": [{"role": "user", "content": "I'm ready. Please begin the interview."}],
                     "pending": True,
                     "score": None,
@@ -297,7 +300,8 @@ def page_interview() -> None:
         return
 
     setup = iv["setup"]
-    st.caption(f"{setup['role']} · {core.ROUNDS[setup['round']][0]} · {setup['level']} · {setup['n']} questions")
+    st.caption(f"{setup['role']} · {core.ROUNDS[setup['round']][0]} · {setup['level']} · "
+               + (f"natural conversation, about {setup['n']} topics" if setup.get("style") == "natural" else f"{setup['n']} questions"))
 
     for t in iv["turns"][1:]:
         with st.chat_message("assistant" if t["role"] == "assistant" else "user"):

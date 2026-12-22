@@ -310,7 +310,7 @@ details.item .body{padding:14px;display:grid;gap:12px}
   <div class="head">
     <div>
       <h1>Mock interview</h1>
-      <p>Claude plays the interviewer: one question at a time, with follow-ups when your answer is thin. End the round to get a scorecard.</p>
+      <p>Claude plays the interviewer. Introduce yourself, and it follows up on what you say, or choose structured questions. End the round to get a scorecard.</p>
     </div>
   </div>
   <form class="keybox" id="keyForm" hidden>
@@ -347,10 +347,13 @@ details.item .body{padding:14px;display:grid;gap:12px}
           <option value="sysd">ML system design</option>
           <option value="behav">Behavioral</option>
         </select></div>
+      <div><label for="ivStyle">Interview style</label>
+        <select id="ivStyle" aria-describedby="ivStyleHint"><option value="natural" selected>Natural conversation</option><option value="structured">Structured questions</option></select>
+        <p class="hint" id="ivStyleHint" style="margin:6px 0 0"></p></div>
       <div class="row" style="gap:10px">
         <div style="flex:1;min-width:120px"><label for="ivLevel">Level</label>
           <select id="ivLevel"><option selected>Intern / new grad</option><option>Mid-level</option><option>Senior</option><option>Staff</option></select></div>
-        <div style="width:110px"><label for="ivN">Questions</label>
+        <div style="width:110px"><label for="ivN" id="ivNLabel">Topics</label>
           <select id="ivN"><option>3</option><option selected>5</option><option>8</option></select></div>
       </div>
       <div><label for="ivJd">Company or job description <span class="muted">(optional)</span></label>
@@ -862,6 +865,24 @@ const ivLog = $("#ivLog");
 function shuffle(a) { a = a.slice(); for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 function buildRules(s) {
   const r = ROUNDS[s.round]; const pool = shuffle(BANK.filter(b => r.t.includes(b.t))).slice(0, 10);
+  const jd = s.jd ? "\nThe candidate gave this job description or focus. Tailor questions to it:\n\"\"\"\n" + s.jd.slice(0, 4000) + "\n\"\"\"\n" : "";
+  if (s.style === "natural") return `You are role-playing a realistic interviewer for a ${s.role} position at the ${s.level} level. This is a ${r.name} round, run as a natural conversation and pitched to that level.
+
+How to run the interview:
+- Open like a real person would: greet the candidate, give yourself a first name, say in a sentence what the chat will cover, then ask them to introduce themselves. Ask nothing else in that first message.
+- Listen, and let their answers steer you. Build your next question from something specific they just said: a project, tool, number, decision, or claim. Refer to it in their own words.
+- Dig in the way a curious interviewer does: why they chose that approach, what went wrong, how they measured it, what they would change, what their own part was. Do this for strong answers too, not only weak ones.
+- Spend the first few exchanges on their background, then move naturally into the technical side of this round. Where you can, frame technical questions around the work they described, instead of asking for textbook definitions.
+- Cover about ${s.n} different topics in total, with as many follow-ups on each as the conversation deserves, usually one to three. Use the topic ideas below only as inspiration, and change topic with a natural bridge, not a label. Never number the questions.
+- Ask exactly ONE question per message. Keep messages short and spoken in tone. React briefly and naturally to what they said before asking.
+- Never invent details about the candidate. If something is unclear or doesn't add up, ask about it.
+- If they ask you something, answer it in character with reasonable specifics you invent, then carry on.
+- Do not teach, grade, hint, or reveal answers during the interview. If they don't know something, be gracious and move on.
+- For SQL or coding questions, state the table schema or input precisely; the candidate writes code as plain text.
+- When you've covered enough, ask what questions they have for you. Answer them, then thank the candidate and tell them to press "End & score" for feedback. Ask nothing further.
+${jd}
+Topic ideas:
+${pool.map(b => "- " + b.q).join("\n")}`;
   return `You are role-playing a realistic interviewer for a ${s.role} position at the ${s.level} level. This is a ${r.name} round.
 
 How to run the interview:
@@ -874,7 +895,7 @@ How to run the interview:
 - For case and system design questions, let the candidate drive. Answer clarifying questions with reasonable specifics you invent.
 - If the candidate says they don't know, acknowledge it and move on.
 - After the final question and its follow-ups, thank the candidate and tell them to press "End & score" for feedback. Ask nothing further.
-${s.jd ? "\nThe candidate gave this job description or focus. Tailor questions to it:\n\"\"\"\n" + s.jd.slice(0, 4000) + "\n\"\"\"\n" : ""}
+${jd}
 Question pool:
 ${pool.map(b => "- " + b.q).join("\n")}`;
 }
@@ -900,9 +921,11 @@ async function ask() {
     if (!(e && e.code === "cancelled")) $("#ivErr").textContent = aiError(e);
   } finally { setBusy(false); $("#ivInput").focus(); }
 }
+function paintStyle() { const nat = $("#ivStyle").value === "natural"; $("#ivNLabel").textContent = nat ? "Topics" : "Questions"; $("#ivStyleHint").textContent = nat ? "Starts with your introduction, then follows up on what you say." : "Numbered questions, one after another."; }
+$("#ivStyle").addEventListener("change", paintStyle); paintStyle();
 $("#ivSetup").addEventListener("submit", e => {
   e.preventDefault(); if (iv.busy || aiOff) return;
-  const s = { role: $("#ivRole").value, round: $("#ivRound").value, level: $("#ivLevel").value, n: Number($("#ivN").value), jd: $("#ivJd").value.trim() };
+  const s = { role: $("#ivRole").value, round: $("#ivRound").value, level: $("#ivLevel").value, style: $("#ivStyle").value, n: Number($("#ivN").value), jd: $("#ivJd").value.trim() };
   iv = { turns: [{ role: "user", content: buildRules(s) + "\n\nI'm ready. Please begin the interview." }], setup: s, ctl: null, busy: false, started: true };
   ivLog.replaceChildren(); $("#ivScore").replaceChildren(); $("#ivComposer").hidden = false; $("#ivStart").textContent = "Restart with these settings";
   ask();
@@ -911,7 +934,7 @@ function send() {
   const box = $("#ivInput"); const v = box.value.trim(); if (!v || iv.busy || !iv.started) return;
   if (listening) dict?.stop().catch(() => {});
   iv.turns.push({ role: "user", content: v }); addMsg("user", v); box.value = "";
-  if (iv.turns.length > 60) iv.turns.splice(1, 2);
+  if (iv.turns.length > 160) iv.turns.splice(1, 2); /* keep the introduction in view for a full-length chat */
   ask();
 }
 $("#ivSend").addEventListener("click", send);
@@ -923,7 +946,7 @@ $("#ivEnd").addEventListener("click", async () => {
   const s = iv.setup; const transcript = iv.turns.slice(1).map(t => (t.role === "assistant" ? "INTERVIEWER: " : "CANDIDATE: ") + t.content).join("\n\n");
   iv.ctl = new AbortController(); setBusy(true); $("#ivErr").textContent = "";
   const host = $("#ivScore"); host.replaceChildren(el("div", { class: "scorecard" }, el("div", { class: "muted", text: "Writing your scorecard… this can take up to a minute." })));
-  const prompt = `You are a hiring committee member reviewing a mock interview for a ${s.role} role at the ${s.level} level (${ROUNDS[s.round].name} round). Evaluate the CANDIDATE only, honestly and specifically, as a real interviewer would.
+  const prompt = `You are a hiring committee member reviewing a mock interview for a ${s.role} role at the ${s.level} level (${ROUNDS[s.round].name} round). Evaluate the CANDIDATE only, honestly and specifically, as a real interviewer would. If the interview was a free conversation, treat each topic discussed as a question, and include how well they introduced themselves.
 
 Transcript:
 """

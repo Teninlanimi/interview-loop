@@ -84,3 +84,9 @@ def test_from_dict_rejects_other_json():
     p = core.Progress(level="Staff")
     p.grade("sql-1", 2)
     assert core.Progress.from_dict(__import__("json").loads(p.to_json())).cards == p.cards
+
+
+def test_natural_style_starts_with_introduction_and_has_no_numbering():
+    brief = core.interviewer_brief("Data Analyst", "coding", "Senior", 3, "fintech", BANK, rng=random.Random(1), style="natural")
+    assert "introduce themselves" in brief and "about 3 different topics" in brief and "fintech" in brief
+    assert "Question 2 of" not in brief
